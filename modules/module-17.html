@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 17: Capstone and SnowPro Core Prep · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="17">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-17" aria-labelledby="m17-title">
+    <div class="m-head">
+      <span class="m-tag">Module 17</span>
+      <h2 id="m17-title">Capstone and SnowPro Core Prep</h2>
+      <ul class="m-meta">
+        <li>About 90 minutes</li>
+        <li>One project built from <code>TPCH_SF1</code>, using ideas from most earlier modules</li>
+        <li>Needs <code>ACCOUNTADMIN</code> for the one-time role setup</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m17-intro">1 Introduction</a></li>
+        <li><a href="#m17-setup">2 Data setup</a></li>
+        <li><a href="#m17-walk">3 Walkthrough</a></li>
+        <li><a href="#m17-exercise">4 Exercise</a></li>
+        <li><a href="#m17-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <section class="part" id="m17-intro" aria-labelledby="m17-intro-t">
+      <div class="part-head">
+        <h3 id="m17-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to the last module. You have learned the pieces one at a time. Now we put them together into one small platform, the way you would describe it in an interview: raw data lands, gets modelled, is protected, is served to analysts, and is checked.</p>
+      <p class="say">After the build we turn to preparation. I map the SnowPro Core exam domains back to the modules you have completed, and I give you the interview questions I hear most, with the answers I would give.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Layer</th><th>What we build</th><th>Ideas from</th></tr></thead>
+          <tbody>
+            <tr><td>Roles and compute</td><td>An engineer role, an analyst role and one small warehouse</td><td>Modules 3, 8</td></tr>
+            <tr><td>Raw</td><td>A transient schema with copies of the source tables</td><td>Modules 4, 12</td></tr>
+            <tr><td>Core</td><td>A customer dimension and an orders fact table</td><td>Modules 1, 10</td></tr>
+            <tr><td>Protection</td><td>A masking policy on phone numbers and a tag on personal data</td><td>Module 8</td></tr>
+            <tr><td>Marts</td><td>A dynamic table of revenue by region, and a secure view for analysts</td><td>Modules 7, 9</td></tr>
+            <tr><td>Checks and cost</td><td>Quality checks, and a short list of the cost controls</td><td>Modules 11, 16</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Before the build, here is a study aid. Choose an exam domain to see its weight, what it tests and which modules to revisit.</p>
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="ex-dom">SnowPro Core domain</label>
+            <select id="ex-dom">
+              <option value="arch">Features and architecture</option>
+              <option value="sec">Account access and security</option>
+              <option value="perf">Performance concepts</option>
+              <option value="load">Data loading and unloading</option>
+              <option value="xform">Data transformations</option>
+              <option value="prot">Data protection and sharing</option>
+            </select>
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="ex-head"></span>
+          <span id="ex-detail"></span>
+        </div>
+      </div>
+      <p class="say">A caution about those weights. They come from the study guide as I know it. Snowflake revises the exam from time to time, so check the current study guide on the Snowflake site before you book, and treat my numbers as a guide to emphasis and not as a promise.</p>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"Tell me about a project you designed end to end." Use the capstone as the shape of your answer: the problem, the layers, the security model, how it runs and how you know it is healthy. Interviewers listen for decisions and trade-offs, so say why the raw layer is transient, why analysts read a secure view and not the tables, and what you would monitor.</p>
+      </div>
+    </section>
+
+    <section class="part" id="m17-setup" aria-labelledby="m17-setup-t">
+      <div class="part-head">
+        <h3 id="m17-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">First the foundations: two roles, one warehouse and one database. The engineer role builds everything, and the analyst role will only be able to read what we choose to expose.</p>
+      <div class="code">
+        <div class="code-bar"><span>m17_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+CREATE ROLE IF NOT EXISTS CAP_ENGINEER;
+CREATE ROLE IF NOT EXISTS CAP_ANALYST;
+
+SET me = CURRENT_USER();
+GRANT ROLE CAP_ENGINEER TO USER IDENTIFIER($me);
+GRANT ROLE CAP_ANALYST  TO USER IDENTIFIER($me);
+GRANT ROLE CAP_ENGINEER TO ROLE SYSADMIN;
+GRANT ROLE CAP_ANALYST  TO ROLE SYSADMIN;
+
+CREATE WAREHOUSE IF NOT EXISTS CAP_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+GRANT USAGE ON WAREHOUSE CAP_WH TO ROLE CAP_ENGINEER;
+GRANT USAGE ON WAREHOUSE CAP_WH TO ROLE CAP_ANALYST;
+
+CREATE DATABASE IF NOT EXISTS CAPSTONE_DB;
+GRANT ALL ON DATABASE CAPSTONE_DB TO ROLE CAP_ENGINEER;
+GRANT USAGE ON DATABASE CAPSTONE_DB TO ROLE CAP_ANALYST;
+
+-- From here on, the engineer does the work
+USE ROLE CAP_ENGINEER;
+USE WAREHOUSE CAP_WH;
+
+CREATE TRANSIENT SCHEMA IF NOT EXISTS CAPSTONE_DB.RAW;     -- rebuildable, so no Fail-safe
+CREATE SCHEMA           IF NOT EXISTS CAPSTONE_DB.CORE;
+CREATE SCHEMA           IF NOT EXISTS CAPSTONE_DB.MARTS;
+
+SHOW SCHEMAS IN DATABASE CAPSTONE_DB;
+SELECT "name", "retention_time" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));</code></pre>
+      </div>
+      <p class="say">Notice the choices already made. A dedicated warehouse that suspends in a minute, a transient schema for raw data, and an analyst role that has been given a warehouse and the database door, but nothing behind it yet.</p>
+    </section>
+
+    <section class="part" id="m17-walk" aria-labelledby="m17-walk-t">
+      <div class="part-head">
+        <h3 id="m17-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+
+      <h4><em>Step 1</em>Land the raw data</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE CAP_ENGINEER;
+USE WAREHOUSE CAP_WH;
+
+CREATE OR REPLACE TABLE CAPSTONE_DB.RAW.CUSTOMER AS SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER;
+CREATE OR REPLACE TABLE CAPSTONE_DB.RAW.ORDERS   AS SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;
+CREATE OR REPLACE TABLE CAPSTONE_DB.RAW.NATION   AS SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.NATION;
+CREATE OR REPLACE TABLE CAPSTONE_DB.RAW.REGION   AS SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.REGION;
+
+SELECT 'customer' AS tbl, COUNT(*) AS n FROM CAPSTONE_DB.RAW.CUSTOMER      -- 150000
+UNION ALL SELECT 'orders', COUNT(*) FROM CAPSTONE_DB.RAW.ORDERS            -- 1500000
+UNION ALL SELECT 'nation', COUNT(*) FROM CAPSTONE_DB.RAW.NATION            -- 25
+UNION ALL SELECT 'region', COUNT(*) FROM CAPSTONE_DB.RAW.REGION;           -- 5</code></pre>
+      </div>
+      <p>In a real project this step is Fivetran or Snowpipe from Module 15 and Module 4. Here the sample database plays the source system. Every table in the schema is transient because the schema is.</p>
+
+      <h4><em>Step 2</em>Model the core layer</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TABLE CAPSTONE_DB.CORE.DIM_CUSTOMER AS
+SELECT c.c_custkey    AS customer_id,
+       c.c_name       AS customer_name,
+       c.c_phone      AS phone,
+       c.c_mktsegment AS segment,
+       n.n_name       AS nation,
+       r.r_name       AS region
+FROM   CAPSTONE_DB.RAW.CUSTOMER c
+JOIN   CAPSTONE_DB.RAW.NATION   n ON c.c_nationkey = n.n_nationkey
+JOIN   CAPSTONE_DB.RAW.REGION   r ON n.n_regionkey = r.r_regionkey;
+
+CREATE OR REPLACE TABLE CAPSTONE_DB.CORE.FCT_ORDERS AS
+SELECT o_orderkey      AS order_id,
+       o_custkey       AS customer_id,
+       o_orderstatus   AS status,
+       o_totalprice    AS total_price,
+       o_orderdate     AS order_date,
+       o_orderpriority AS priority
+FROM   CAPSTONE_DB.RAW.ORDERS;
+
+SELECT COUNT(*) AS customers FROM CAPSTONE_DB.CORE.DIM_CUSTOMER;     -- 150000
+SELECT COUNT(*) AS orders    FROM CAPSTONE_DB.CORE.FCT_ORDERS;       -- 1500000</code></pre>
+      </div>
+      <p>This is a small star schema: one dimension that carries the descriptive columns, and one fact table of events. These tables are permanent, because they are the curated data you would not want to lose. I did not add a clustering key, since Module 10 taught us to add one only when pruning proves the need.</p>
+
+      <h4><em>Step 3</em>Protect the personal data</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE MASKING POLICY CAPSTONE_DB.CORE.MASK_PHONE AS (val STRING) RETURNS STRING -&gt;
+  CASE WHEN IS_ROLE_IN_SESSION('CAP_ENGINEER') THEN val
+       ELSE '***-***-' || RIGHT(val, 4)
+  END;
+
+ALTER TABLE CAPSTONE_DB.CORE.DIM_CUSTOMER
+  MODIFY COLUMN phone SET MASKING POLICY CAPSTONE_DB.CORE.MASK_PHONE;
+
+CREATE TAG IF NOT EXISTS CAPSTONE_DB.CORE.PII COMMENT = 'personal data';
+ALTER TABLE CAPSTONE_DB.CORE.DIM_CUSTOMER
+  MODIFY COLUMN phone SET TAG CAPSTONE_DB.CORE.PII = 'phone';
+
+SELECT customer_id, phone FROM CAPSTONE_DB.CORE.DIM_CUSTOMER LIMIT 3;     -- as the engineer: real numbers</code></pre>
+      </div>
+      <p>This is Module 8 in a few lines. The policy decides at query time, using <code>IS_ROLE_IN_SESSION</code> so that it respects the role hierarchy. The tag records that the column is personal data, which lets governance reports find it. Masking policies and tags need Enterprise edition or above.</p>
+
+      <h4><em>Step 4</em>Build the marts</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A dynamic table keeps the summary up to date, within the lag you choose
+CREATE OR REPLACE DYNAMIC TABLE CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION
+  TARGET_LAG = '1 day'
+  WAREHOUSE  = CAP_WH
+AS
+SELECT d.region,
+       YEAR(f.order_date) AS order_year,
+       COUNT(*)           AS orders,
+       SUM(f.total_price) AS revenue
+FROM   CAPSTONE_DB.CORE.FCT_ORDERS   f
+JOIN   CAPSTONE_DB.CORE.DIM_CUSTOMER d ON f.customer_id = d.customer_id
+GROUP BY d.region, YEAR(f.order_date);
+
+-- A secure view is what analysts will read
+CREATE OR REPLACE SECURE VIEW CAPSTONE_DB.MARTS.V_CUSTOMER_REVENUE AS
+SELECT d.customer_id, d.customer_name, d.phone, d.region,
+       SUM(f.total_price) AS revenue
+FROM   CAPSTONE_DB.CORE.DIM_CUSTOMER d
+JOIN   CAPSTONE_DB.CORE.FCT_ORDERS   f ON f.customer_id = d.customer_id
+GROUP BY d.customer_id, d.customer_name, d.phone, d.region;
+
+SELECT * FROM CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION ORDER BY region, order_year LIMIT 10;</code></pre>
+      </div>
+      <p>The dynamic table replaces the stream, task and merge you wrote by hand in Module 9. I chose a one-day lag to keep the refresh cost low, and you can shorten it when freshness matters. The secure view hides its definition and, because it sits in front of the masked column, it still applies the masking policy to whoever reads it.</p>
+
+      <h4><em>Step 5</em>Give analysts exactly what they need</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">GRANT USAGE  ON SCHEMA  CAPSTONE_DB.MARTS                          TO ROLE CAP_ANALYST;
+GRANT SELECT ON VIEW    CAPSTONE_DB.MARTS.V_CUSTOMER_REVENUE        TO ROLE CAP_ANALYST;
+GRANT SELECT ON DYNAMIC TABLE CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION TO ROLE CAP_ANALYST;
+
+-- Test as the analyst, with secondary roles off, as in Module 8
+USE SECONDARY ROLES NONE;
+USE ROLE CAP_ANALYST;
+USE WAREHOUSE CAP_WH;
+
+SELECT customer_id, phone, revenue
+FROM   CAPSTONE_DB.MARTS.V_CUSTOMER_REVENUE
+ORDER BY revenue DESC
+LIMIT 5;                                          -- phone shows as ***-***-1234
+
+SELECT * FROM CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION LIMIT 5;     -- allowed
+
+-- The core and raw layers are closed to analysts. This statement fails on purpose
+SELECT * FROM CAPSTONE_DB.CORE.DIM_CUSTOMER LIMIT 5;</code></pre>
+      </div>
+      <p>The analyst sees masked phones, can read the mart and cannot see the core tables at all. This is least privilege in practice, and it is the story I want you to be able to tell. After the failing statement, switch back with <code>USE ROLE CAP_ENGINEER;</code>.</p>
+
+      <h4><em>Step 6</em>Check the data</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE CAP_ENGINEER;
+USE WAREHOUSE CAP_WH;
+
+CREATE OR REPLACE TABLE CAPSTONE_DB.CORE.DQ_RESULTS (check_name STRING, bad_rows NUMBER, checked_at TIMESTAMP_LTZ);
+
+INSERT INTO CAPSTONE_DB.CORE.DQ_RESULTS
+SELECT 'orders_without_customer', COUNT(*), CURRENT_TIMESTAMP()
+FROM   CAPSTONE_DB.CORE.FCT_ORDERS f
+LEFT JOIN CAPSTONE_DB.CORE.DIM_CUSTOMER d ON f.customer_id = d.customer_id
+WHERE  d.customer_id IS NULL
+UNION ALL
+SELECT 'duplicate_order_id', COUNT(*) - COUNT(DISTINCT order_id), CURRENT_TIMESTAMP()
+FROM   CAPSTONE_DB.CORE.FCT_ORDERS
+UNION ALL
+SELECT 'non_positive_price', COUNT_IF(total_price &lt;= 0), CURRENT_TIMESTAMP()
+FROM   CAPSTONE_DB.CORE.FCT_ORDERS;
+
+SELECT check_name, bad_rows, IFF(bad_rows = 0, 'PASS', 'FAIL') AS result
+FROM   CAPSTONE_DB.CORE.DQ_RESULTS
+ORDER BY check_name;                              -- all three should PASS
+
+-- Reconcile the mart against the fact table
+SELECT (SELECT SUM(revenue)     FROM CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION) AS mart_total,
+       (SELECT SUM(total_price) FROM CAPSTONE_DB.CORE.FCT_ORDERS)            AS fact_total;</code></pre>
+      </div>
+      <p>The first three checks come from Module 16, and the last query is the habit I want you to keep: always reconcile a summary against its source. The two totals must match.</p>
+
+      <h4><em>Step 7</em>The cost and operations checklist</h4>
+      <ol class="lines">
+        <li>The warehouse is X-Small and suspends after 60 seconds. That was set once, in the setup.</li>
+        <li>Raw data is transient, so it carries no Fail-safe storage.</li>
+        <li>The dynamic table has a one-day lag, so it refreshes rarely.</li>
+        <li>Analysts use a separate role, so their usage can be attributed with the query tags and views of Module 11.</li>
+        <li>A resource monitor would sit on <code>CAP_WH</code>. We try one in the exercise.</li>
+      </ol>
+
+      <h4><em>Step 8</em>The interview round</h4>
+      <p>Here are ten questions I hear again and again. Try to answer each one aloud before you open my answer, and use your own words. Mine are deliberately short, and each points back to a module.</p>
+
+      <details class="reveal"><summary>1. Describe Snowflake's architecture</summary><div class="inner"><p>Storage, compute and cloud services are separate layers. Data sits in compressed micro-partitions in cloud storage, virtual warehouses provide independent compute that can be resized or suspended, and cloud services handle metadata, security, optimization and transactions. Because compute and storage are separate, many workloads can use the same data without competing. (Module 1)</p></div></details>
+      <details class="reveal"><summary>2. Scale up or scale out?</summary><div class="inner"><p>Scale up, a bigger warehouse, when a single query is slow or spills to disk. Scale out, a multi-cluster warehouse, when many users queue at the same time. Bigger does not help concurrency, and more clusters do not speed up one query. (Module 3)</p></div></details>
+      <details class="reveal"><summary>3. What are micro-partitions and how does pruning work?</summary><div class="inner"><p>Snowflake stores tables in small immutable files, and keeps min and max values per column for each file. A filter on a column lets the engine skip every file whose range cannot match. Clustering matters when the data order makes those ranges overlap too much. (Module 10)</p></div></details>
+      <details class="reveal"><summary>4. Time Travel, Fail-safe and cloning, how do they differ?</summary><div class="inner"><p>Time Travel lets you query or restore data as it was within the retention period, 1 day by default and up to 90 on higher editions. Fail-safe is 7 days after that for permanent tables, and only Snowflake can recover from it. A clone is an instant, zero-copy copy that uses extra storage only for changes. (Module 6)</p></div></details>
+      <details class="reveal"><summary>5. Streams and tasks, or dynamic tables?</summary><div class="inner"><p>A stream tracks changes and a task runs SQL on a schedule, which gives fine control, for example custom merge logic. A dynamic table is declarative: you write the query and a target lag, and Snowflake maintains it. I pick dynamic tables for straightforward transformations and streams with tasks when I need custom handling. (Module 9)</p></div></details>
+      <details class="reveal"><summary>6. How do you load data, and when do you use Snowpipe?</summary><div class="inner"><p>For batches I stage files and use COPY INTO, which skips files it has already loaded. For a steady trickle of new files I use Snowpipe, which loads automatically as files arrive, and bills per use. (Module 4)</p></div></details>
+      <details class="reveal"><summary>7. A query is slow. What do you do?</summary><div class="inner"><p>I open the Query Profile, look for the most expensive node, and check partitions scanned against total, spilling and exploding joins. Then I fix the cause: filter earlier, fix a join, add clustering if pruning is poor, or size the warehouse up if it spills. (Module 10)</p></div></details>
+      <details class="reveal"><summary>8. How do you control cost?</summary><div class="inner"><p>Prevent waste with short auto-suspend, right-sized warehouses and transient staging tables. Limit damage with resource monitors and budgets. Observe with the ACCOUNT_USAGE views and query tags, so each team can see its own spend. (Module 11)</p></div></details>
+      <details class="reveal"><summary>9. How does secure data sharing work?</summary><div class="inner"><p>The provider grants objects to a share and the consumer creates a database from it, so nothing is copied and the data is always current. Shares need secure views, and consumers without an account get a reader account that the provider pays for. (Module 7)</p></div></details>
+      <details class="reveal"><summary>10. How do you design access and protect sensitive columns?</summary><div class="inner"><p>Role-based access with a role hierarchy, least privilege, and future grants so new objects are covered. Sensitive columns get masking policies and tags, row access policies limit rows, and analysts read curated views and not raw tables. (Module 8)</p></div></details>
+
+      <h4><em>Step 9</em>Where to go from here</h4>
+      <ul class="why">
+        <li><b>Practise in your own account.</b> Rebuild this capstone from memory, then change the design. Ask yourself what would break at ten times the data.</li>
+        <li><b>Read the exam guide.</b> Match each topic in the current study guide to a module, and revisit the weakest one.</li>
+        <li><b>Tell the story.</b> Prepare a three-minute account of a real pipeline from your own work, with one decision, one problem and one result.</li>
+      </ul>
+      <p class="say">Do not clean up yet. The exercise builds on this project, and the clean-up statements are at the end of the solution.</p>
+    </section>
+
+    <section class="part" id="m17-exercise" aria-labelledby="m17-ex-t">
+      <div class="part-head">
+        <h3 id="m17-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now, I want you to try this exercise, which is the last one of the course. Extend the capstone in four ways, and then close it down.</p>
+      <div class="task">
+        <h4>Extend, recover, reconcile and control</h4>
+        <ol>
+          <li>Create <code>MARTS.CUSTOMER_SNAPSHOT</code> with the customer id, name and region from the dimension. Add a row access policy so that analysts see only customers in the <code>AMERICA</code> region while engineers see all of them. Prove both behaviours.</li>
+          <li>An engineer deletes every order with status <code>P</code> by mistake. Record the query id, count the rows, then restore the deleted rows from Time Travel, and prove the count is back to 1,500,000.</li>
+          <li>Refresh the dynamic table by hand, and write the reconciliation query that proves the mart total equals the fact total.</li>
+          <li>Show the credits used by <code>CAP_WH</code> in the last day. Then create a resource monitor with a quota of 2 credits, attach it to the warehouse, prove it is attached, and detach and drop it.</li>
+          <li>Write the clean-up that removes the whole project, including the roles.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="part" id="m17-solution" aria-labelledby="m17-sol-t">
+      <div class="part-head">
+        <h3 id="m17-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m17_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE CAP_ENGINEER;
+USE WAREHOUSE CAP_WH;
+
+-- Task 1: a snapshot table with row-level security
+CREATE OR REPLACE TABLE CAPSTONE_DB.MARTS.CUSTOMER_SNAPSHOT AS
+SELECT customer_id, customer_name, region
+FROM   CAPSTONE_DB.CORE.DIM_CUSTOMER;
+
+CREATE OR REPLACE ROW ACCESS POLICY CAPSTONE_DB.CORE.RAP_REGION AS (region STRING) RETURNS BOOLEAN -&gt;
+  IS_ROLE_IN_SESSION('CAP_ENGINEER') OR region = 'AMERICA';
+
+ALTER TABLE CAPSTONE_DB.MARTS.CUSTOMER_SNAPSHOT
+  ADD ROW ACCESS POLICY CAPSTONE_DB.CORE.RAP_REGION ON (region);
+
+GRANT SELECT ON TABLE CAPSTONE_DB.MARTS.CUSTOMER_SNAPSHOT TO ROLE CAP_ANALYST;
+
+SELECT region, COUNT(*) AS customers
+FROM   CAPSTONE_DB.MARTS.CUSTOMER_SNAPSHOT GROUP BY region ORDER BY region;    -- engineer: five regions
+
+USE SECONDARY ROLES NONE;
+USE ROLE CAP_ANALYST;
+SELECT region, COUNT(*) AS customers
+FROM   CAPSTONE_DB.MARTS.CUSTOMER_SNAPSHOT GROUP BY region ORDER BY region;    -- analyst: AMERICA only
+
+-- Task 2: delete by mistake, then restore from Time Travel
+USE ROLE CAP_ENGINEER;
+USE WAREHOUSE CAP_WH;
+SELECT COUNT(*) AS before_delete FROM CAPSTONE_DB.CORE.FCT_ORDERS;               -- 1500000
+
+DELETE FROM CAPSTONE_DB.CORE.FCT_ORDERS WHERE status = 'P';
+SET qid = LAST_QUERY_ID();
+SELECT COUNT(*) AS after_delete FROM CAPSTONE_DB.CORE.FCT_ORDERS;                -- fewer rows
+
+INSERT INTO CAPSTONE_DB.CORE.FCT_ORDERS
+SELECT * FROM CAPSTONE_DB.CORE.FCT_ORDERS BEFORE (STATEMENT =&gt; $qid)
+WHERE  status = 'P';
+
+SELECT COUNT(*) AS restored FROM CAPSTONE_DB.CORE.FCT_ORDERS;                    -- 1500000
+
+-- Task 3: refresh the mart, then reconcile
+ALTER DYNAMIC TABLE CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION REFRESH;
+
+SELECT (SELECT SUM(revenue)     FROM CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION) AS mart_total,
+       (SELECT SUM(total_price) FROM CAPSTONE_DB.CORE.FCT_ORDERS)            AS fact_total,
+       mart_total = fact_total                                                 AS matches;
+
+-- Task 4: credits used, then a resource monitor, attached and removed
+USE ROLE ACCOUNTADMIN;
+SELECT warehouse_name, ROUND(SUM(credits_used), 4) AS credits
+FROM   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE  warehouse_name = 'CAP_WH'
+  AND  start_time &gt;= DATEADD(day, -1, CURRENT_TIMESTAMP())
+GROUP BY warehouse_name;                                  -- may lag by a few hours
+
+CREATE OR REPLACE RESOURCE MONITOR CAP_MONITOR
+  WITH CREDIT_QUOTA = 2 FREQUENCY = MONTHLY START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 80 PERCENT DO NOTIFY
+           ON 100 PERCENT DO SUSPEND;
+ALTER WAREHOUSE CAP_WH SET RESOURCE_MONITOR = CAP_MONITOR;
+
+SHOW WAREHOUSES LIKE 'CAP_WH';
+SELECT "name", "resource_monitor" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+ALTER WAREHOUSE CAP_WH UNSET RESOURCE_MONITOR;
+DROP RESOURCE MONITOR IF EXISTS CAP_MONITOR;
+
+-- Task 5: remove the whole project
+ALTER DYNAMIC TABLE CAPSTONE_DB.MARTS.DT_REVENUE_BY_REGION SUSPEND;
+DROP DATABASE  IF EXISTS CAPSTONE_DB;
+DROP WAREHOUSE IF EXISTS CAP_WH;
+DROP ROLE      IF EXISTS CAP_ANALYST;
+DROP ROLE      IF EXISTS CAP_ENGINEER;</code></pre>
+          </div>
+          <p><b>Task 1.</b> A row access policy is evaluated per query, so the same table gives the engineer five regions and the analyst one. I made a separate snapshot table for it, and not the core dimension, so the dynamic table that reads the dimension is left alone. <b>Task 2.</b> The query id captured right after the delete is what lets <code>BEFORE (STATEMENT =&gt; ...)</code> read the table as it was one moment earlier, and Time Travel retention must still cover that moment. The delete also makes the dynamic table stale, which task 3 repairs. <b>Task 3.</b> After the manual refresh the two totals match. If they do not, the mart is still behind. <b>Task 4.</b> The usage view lags, so a small or empty number is normal on the day you run it. <b>Task 5.</b> Suspending the dynamic table first stops any background refresh while the database is dropped.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="part" id="m17-check" aria-labelledby="m17-check-t">
+      <div class="part-head"><h3 id="m17-check-t"><small>Final check</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="0" data-why="Row access policies are evaluated for each query using the session's role, so one table can return different rows to different roles.">
+          <p>One table must show all regions to engineers and only one region to analysts. What do you use?</p>
+          <div class="opts">
+            <button type="button">A row access policy</button>
+            <button type="button">A larger warehouse</button>
+            <button type="button">A transient table</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="A query id captured right after the statement lets you read the table as it was just before that statement, as long as the data is still inside the Time Travel retention period.">
+          <p>How do you read a table as it was just before a specific DELETE?</p>
+          <div class="opts">
+            <button type="button">Use UNDROP on the table</button>
+            <button type="button">Ask Snowflake support to use Fail-safe</button>
+            <button type="button">Query it with BEFORE (STATEMENT =&gt; query id), within the retention period</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Compute and storage are separate. Many warehouses can read the same data at once, and each can be sized and suspended on its own.">
+          <p>Why can an analytics warehouse and a loading warehouse work on the same data without slowing each other?</p>
+          <div class="opts">
+            <button type="button">They share one cluster that is always large</button>
+            <button type="button">Compute is separate from storage, so each warehouse has its own resources</button>
+            <button type="button">Loading always pauses the other warehouses</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Design and build a small, secure, layered platform from raw data to analyst access.</li>
+          <li>Recover from a mistaken delete and prove a summary matches its source.</li>
+          <li>Map the SnowPro Core domains to what you have practised, and find your weak spots.</li>
+          <li>Answer the most common Snowflake interview questions in your own words.</li>
+        </ul>
+        <p style="margin:0">That is the whole course. Thank you for working through it with me. Take the capstone and rebuild it from memory, and then bend it to a problem of your own.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 17.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

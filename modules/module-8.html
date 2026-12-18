@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 8: Security and Governance · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="8">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-8" aria-labelledby="m8-title">
+    <div class="m-head">
+      <span class="m-tag">Module 8</span>
+      <h2 id="m8-title">Security and Governance</h2>
+      <ul class="m-meta">
+        <li>About 70 minutes</li>
+        <li>Uses <code>CUSTOMER</code>, <code>NATION</code> and <code>REGION</code> from <code>TPCH_SF1</code></li>
+        <li>Masking, row access and tags need Enterprise edition or higher</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m8-intro">1 Introduction</a></li>
+        <li><a href="#m8-setup">2 Data setup</a></li>
+        <li><a href="#m8-walk">3 Walkthrough</a></li>
+        <li><a href="#m8-exercise">4 Exercise</a></li>
+        <li><a href="#m8-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m8-intro" aria-labelledby="m8-intro-t">
+      <div class="part-head">
+        <h3 id="m8-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 8. Everything we have built so far assumed that you were the only person in the account. Real accounts hold data that belongs to many teams, and some of it is personal or sensitive. The question changes from "can I run this query?" to "who is allowed to see what?".</p>
+      <p class="say">Snowflake answers with role-based access control, or RBAC. The idea is simple, and I want you to remember it in one sentence: privileges are granted to roles, and roles are granted to users. You never give a table to a person. You give it to a role, and then you decide which people hold that role.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Layer</th><th>The question it answers</th><th>Where we meet it</th></tr></thead>
+          <tbody>
+            <tr><td>Authentication</td><td>Who are you? Passwords, MFA, single sign-on, key pairs and network policies.</td><td>Mostly an administrator's job. We mention it, and do not build it here.</td></tr>
+            <tr><td>Authorization</td><td>What may your role do? Privileges, roles and the role hierarchy.</td><td>This module, steps 1 to 3.</td></tr>
+            <tr><td>Data protection</td><td>What may your role see inside a table? Masking policies, row access policies and tags.</td><td>This module, steps 4 to 7.</td></tr>
+            <tr><td>Encryption</td><td>Is the data unreadable if someone steals the files? Snowflake encrypts data at rest and in transit by default.</td><td>Nothing to configure for the basics.</td></tr>
+            <tr><td>Auditing</td><td>Who looked at what, and when? Login history and access history.</td><td>Module 16.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Roles can be granted to other roles, and a role inherits everything its child roles can do. That gives you a hierarchy. We are going to build the one below, and then you can tap each role to see what it can do and see.</p>
+      <div class="code">
+        <div class="code-bar"><span>the role hierarchy we build</span></div>
+<pre><code>SYSADMIN
+  |-- M8_ENGINEER ------+
+  |                     +--> M8_ANALYST
+  '-- M8_PII_ANALYST ---+</code></pre>
+      </div>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Roles in the hierarchy">
+          <button type="button" class="lchip rchip" data-n="0" aria-pressed="true"><b>M8_ANALYST</b><span>The base role, read only</span></button>
+          <button type="button" class="lchip rchip" data-n="1" aria-pressed="false"><b>M8_ENGINEER</b><span>Analyst plus write access</span></button>
+          <button type="button" class="lchip rchip" data-n="2" aria-pressed="false"><b>M8_PII_ANALYST</b><span>Analyst plus unmasked data</span></button>
+          <button type="button" class="lchip rchip" data-n="3" aria-pressed="false"><b>SYSADMIN</b><span>Owns the objects, sits on top</span></button>
+        </div>
+        <div class="detail" id="role-detail" aria-live="polite"></div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>People change, and roles stay.</b> When someone joins, moves team or leaves, you change which roles they hold. You never go through hundreds of table grants one by one.</li>
+        <li><b>Least privilege is easy to explain.</b> A role gets exactly what its job needs. An analyst reads, an engineer writes, and neither can drop things they do not own.</li>
+        <li><b>Protection lives with the data.</b> A masking policy sits on the column itself, so every query, dashboard and tool respects it. Nobody can forget to apply it in a report.</li>
+        <li><b>The stored data does not change.</b> Masking happens when a query runs. Authorized roles see the real value and everyone else sees the masked value, from the same table.</li>
+        <li><b>It is what auditors ask about.</b> Questions about who can see personal data come up in every privacy and compliance review. A clean role design answers them in minutes.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"How do you secure sensitive columns in Snowflake?" Here is my answer: "I use role-based access control with a hierarchy of custom roles that roll up to SYSADMIN, so privileges go to roles and never to users. For sensitive columns I attach dynamic masking policies that check the querying role with IS_ROLE_IN_SESSION, so the same table shows real values to authorized roles and masked values to everyone else. I add row access policies when different roles should see different rows, and tags to classify columns so policies can be applied consistently. The stored data is never altered, and ACCESS_HISTORY lets me audit who read what."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m8-setup" aria-labelledby="m8-setup-t">
+      <div class="part-head">
+        <h3 id="m8-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We need a table that holds personal data, three roles to test with, and the grants that connect them. We build the table as <code>SYSADMIN</code>, create the roles as <code>USERADMIN</code>, and then hand the roles to your own user so you can try each one without creating new logins.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m8_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- PART A: the data, owned by SYSADMIN
+USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M8_GOVERNANCE;
+USE SCHEMA COURSE_DB.M8_GOVERNANCE;
+
+-- 150,000 customers with the kind of columns you would protect in real life
+CREATE OR REPLACE TABLE CUSTOMER_PII AS
+SELECT c.c_custkey,
+       c.c_name,
+       c.c_phone,
+       c.c_acctbal,
+       c.c_mktsegment,
+       r.r_name AS region_name
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER AS c
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.NATION   AS n ON c.c_nationkey = n.n_nationkey
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.REGION   AS r ON n.n_regionkey = r.r_regionkey;
+
+-- PART B: the roles, created by USERADMIN, the role meant for users and roles
+USE ROLE USERADMIN;
+
+CREATE ROLE IF NOT EXISTS M8_ANALYST     COMMENT = 'Module 8: reads data, sees masked values';
+CREATE ROLE IF NOT EXISTS M8_ENGINEER    COMMENT = 'Module 8: analyst plus write access';
+CREATE ROLE IF NOT EXISTS M8_PII_ANALYST COMMENT = 'Module 8: analyst plus unmasked values';
+
+-- Build the hierarchy: the parent inherits the child
+GRANT ROLE M8_ANALYST     TO ROLE M8_ENGINEER;
+GRANT ROLE M8_ANALYST     TO ROLE M8_PII_ANALYST;
+
+-- Custom roles roll up to SYSADMIN, so SYSADMIN can always manage their objects
+GRANT ROLE M8_ENGINEER    TO ROLE SYSADMIN;
+GRANT ROLE M8_PII_ANALYST TO ROLE SYSADMIN;
+
+-- Give all three to your own user, so you can test each one
+SET me = CURRENT_USER();
+GRANT ROLE M8_ANALYST     TO USER IDENTIFIER($me);
+GRANT ROLE M8_ENGINEER    TO USER IDENTIFIER($me);
+GRANT ROLE M8_PII_ANALYST TO USER IDENTIFIER($me);
+
+-- PART C: the privileges, granted by the owner of the objects
+USE ROLE SYSADMIN;
+
+-- The base role: reach the warehouse, the database and the schema, and read tables
+GRANT USAGE  ON WAREHOUSE LEARN_WH                       TO ROLE M8_ANALYST;
+GRANT USAGE  ON DATABASE  COURSE_DB                      TO ROLE M8_ANALYST;
+GRANT USAGE  ON SCHEMA    COURSE_DB.M8_GOVERNANCE        TO ROLE M8_ANALYST;
+GRANT SELECT ON ALL TABLES    IN SCHEMA COURSE_DB.M8_GOVERNANCE TO ROLE M8_ANALYST;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA COURSE_DB.M8_GOVERNANCE TO ROLE M8_ANALYST;
+
+-- The engineer adds the right to change data and to create tables
+GRANT INSERT, UPDATE, DELETE ON ALL TABLES    IN SCHEMA COURSE_DB.M8_GOVERNANCE TO ROLE M8_ENGINEER;
+GRANT INSERT, UPDATE, DELETE ON FUTURE TABLES IN SCHEMA COURSE_DB.M8_GOVERNANCE TO ROLE M8_ENGINEER;
+GRANT CREATE TABLE ON SCHEMA COURSE_DB.M8_GOVERNANCE TO ROLE M8_ENGINEER;
+
+-- Check the data
+SELECT COUNT(*) AS customers FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII;   -- expect 150000</code></pre>
+      </div>
+      <p class="say">If the <code>IDENTIFIER($me)</code> lines are rejected in your worksheet, write your own user name in their place. Run <code>SELECT CURRENT_USER();</code> to see it. Notice that <code>M8_PII_ANALYST</code> has no privileges of its own. It gets the right to read from <code>M8_ANALYST</code>, and later it will also be the role the masking policies recognize.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m8-walk" aria-labelledby="m8-walk-t">
+      <div class="part-head">
+        <h3 id="m8-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">First we look at what we built, then we try each role, and then we protect the data. Run the steps in order.</p>
+
+      <h4><em>Step 1</em>Inspect the roles and the grants</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE USERADMIN;
+
+SHOW ROLES LIKE 'M8%';
+
+-- What does the engineer hold? Look for the USAGE grant on the role M8_ANALYST
+SHOW GRANTS TO ROLE M8_ENGINEER;
+
+-- Who holds the analyst role? Two roles and your user
+SHOW GRANTS OF ROLE M8_ANALYST;
+
+-- Who may touch the table, and with what?
+USE ROLE SYSADMIN;
+SHOW GRANTS ON TABLE COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII;</code></pre>
+      </div>
+      <p>The first command shows that a role grant looks like any other privilege. <code>M8_ENGINEER</code> holds <code>USAGE</code> on <code>M8_ANALYST</code>, and that is what makes it inherit. The grants on the table list <code>SYSADMIN</code> as the owner and show the select and write privileges you gave in the setup.</p>
+
+      <h4><em>Step 2</em>Try each role</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- IMPORTANT: switch off secondary roles. Otherwise your other roles stay active
+-- and this test proves nothing
+USE SECONDARY ROLES NONE;
+
+USE ROLE M8_ANALYST;
+USE WAREHOUSE LEARN_WH;
+
+SELECT CURRENT_ROLE() AS primary_role, CURRENT_SECONDARY_ROLES() AS secondary_roles;
+
+SELECT COUNT(*) FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII;          -- works
+
+-- Both of these should be refused with an insufficient privileges error
+INSERT INTO COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII (c_custkey, c_name) VALUES (999999, 'test');
+CREATE TABLE COURSE_DB.M8_GOVERNANCE.T_TEST (id INT);
+
+-- Least privilege in action: the analyst only sees what it has been given
+SHOW SCHEMAS IN DATABASE COURSE_DB;
+
+-- The engineer can write
+USE ROLE M8_ENGINEER;
+INSERT INTO COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII (c_custkey, c_name) VALUES (999999, 'test');
+DELETE FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII WHERE c_custkey = 999999;
+
+USE ROLE SYSADMIN;</code></pre>
+      </div>
+      <p>I want you to notice the first line. By default, a user's other roles can stay active as secondary roles while you switch your main role. That is convenient day to day, but it ruins a test like this one, because you would still hold every privilege you already had. <code>USE SECONDARY ROLES NONE</code> makes the primary role the only one that counts. Run it at the top of every worksheet in this module.</p>
+      <p>The analyst's <code>SHOW SCHEMAS</code> returns <code>M8_GOVERNANCE</code> and the standard <code>INFORMATION_SCHEMA</code>, but not the schemas from earlier modules. Snowflake simply hides what a role has no privilege on.</p>
+
+      <h4><em>Step 3</em>Future grants save you tickets</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+-- A brand new table, created after the grants were made
+CREATE OR REPLACE TABLE COURSE_DB.M8_GOVERNANCE.SEGMENT_SUMMARY AS
+SELECT c_mktsegment, COUNT(*) AS customers
+FROM   COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII
+GROUP BY c_mktsegment;
+
+-- The analyst can read it straight away, with no new grant
+USE ROLE M8_ANALYST;
+SELECT * FROM COURSE_DB.M8_GOVERNANCE.SEGMENT_SUMMARY ORDER BY customers DESC;
+
+USE ROLE SYSADMIN;</code></pre>
+      </div>
+      <p>This worked because of <code>GRANT ... ON FUTURE TABLES</code> in the setup. A grant on <code>ALL TABLES</code> covers the tables that exist today, and a grant on <code>FUTURE TABLES</code> covers every table created in that schema afterwards. You need both, and together they remove the steady stream of "I cannot see the new table" requests.</p>
+
+      <h4><em>Step 4</em>Mask the sensitive columns</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M8_GOVERNANCE;
+
+-- A masking policy is a function: it receives the real value and returns what to show.
+-- IS_ROLE_IN_SESSION also counts roles that the active role inherits
+CREATE OR REPLACE MASKING POLICY MASK_NAME AS (val STRING) RETURNS STRING -&gt;
+  CASE WHEN IS_ROLE_IN_SESSION('M8_PII_ANALYST') THEN val
+       ELSE '*** MASKED ***'
+  END;
+
+-- A partial mask: keep the last four digits, which is often enough for support staff
+CREATE OR REPLACE MASKING POLICY MASK_PHONE AS (val STRING) RETURNS STRING -&gt;
+  CASE WHEN IS_ROLE_IN_SESSION('M8_PII_ANALYST') THEN val
+       ELSE CONCAT('***-***-', RIGHT(val, 4))
+  END;
+
+-- Numbers can be masked too. Here the unauthorized roles get NULL
+CREATE OR REPLACE MASKING POLICY MASK_BALANCE AS (val NUMBER) RETURNS NUMBER -&gt;
+  CASE WHEN IS_ROLE_IN_SESSION('M8_PII_ANALYST') THEN val
+       ELSE NULL
+  END;
+
+-- Attach each policy to a column
+ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_name    SET MASKING POLICY MASK_NAME;
+ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_phone   SET MASKING POLICY MASK_PHONE;
+ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_acctbal SET MASKING POLICY MASK_BALANCE;
+
+-- Now look at the same five rows through four different roles
+USE SECONDARY ROLES NONE;
+
+USE ROLE M8_ANALYST;
+SELECT c_custkey, c_name, c_phone, c_acctbal FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII ORDER BY c_custkey LIMIT 5;
+
+USE ROLE M8_ENGINEER;
+SELECT c_custkey, c_name, c_phone, c_acctbal FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII ORDER BY c_custkey LIMIT 5;
+
+USE ROLE M8_PII_ANALYST;
+SELECT c_custkey, c_name, c_phone, c_acctbal FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII ORDER BY c_custkey LIMIT 5;
+
+USE ROLE SYSADMIN;
+SELECT c_custkey, c_name, c_phone, c_acctbal FROM COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII ORDER BY c_custkey LIMIT 5;</code></pre>
+      </div>
+      <p>Compare the four results. The analyst and the engineer both see masked names, masked phone numbers and empty balances. The PII analyst sees everything, and so does <code>SYSADMIN</code>. That last one is the hierarchy at work. <code>M8_PII_ANALYST</code> is granted to <code>SYSADMIN</code>, so <code>IS_ROLE_IN_SESSION</code> returns true there too. If I had used <code>CURRENT_ROLE()</code> in the policy, <code>SYSADMIN</code> would have been masked, which surprises people. Also notice that the engineer can write to the table but still cannot see real personal data. Those are two separate decisions.</p>
+      <div class="note">
+        <b class="lbl">If Snowflake rejects the NUMBER policy</b>
+        <p>The data type in the policy must match the column. If you get a type mismatch for <code>c_acctbal</code>, change the policy signature to the exact type of the column, <code>NUMBER(12,2)</code>, and try again.</p>
+      </div>
+      <p>Two things to remember about masking. The policy runs before any calculation, so <code>AVG(c_acctbal)</code> for a masked role returns <code>NULL</code>, and a join on a masked column will not match. That is correct behavior, and it is why teams publish pre-aggregated tables for the roles that only need totals. We build one in the exercise.</p>
+
+      <h4><em>Step 5</em>See where the policies are used</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+SHOW MASKING POLICIES IN SCHEMA COURSE_DB.M8_GOVERNANCE;
+
+-- The definition of one policy
+DESCRIBE MASKING POLICY COURSE_DB.M8_GOVERNANCE.MASK_PHONE;
+
+-- Every column a policy is attached to
+SELECT policy_name, ref_entity_name, ref_column_name
+FROM   TABLE(INFORMATION_SCHEMA.POLICY_REFERENCES(
+         POLICY_NAME =&gt; 'COURSE_DB.M8_GOVERNANCE.MASK_PHONE'));
+
+-- Policies stay with the column until you remove them. For example:
+-- ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_phone UNSET MASKING POLICY;</code></pre>
+      </div>
+      <p>When the privacy team asks "where do we protect phone numbers?", this is the query that answers it. To change how a policy behaves, you do not detach it. You can update its body in place with <code>ALTER MASKING POLICY ... SET BODY</code>, and every column that uses it changes at once. You will do exactly that in the exercise.</p>
+
+      <h4><em>Step 6</em>Control which rows a role sees</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M8_GOVERNANCE;
+
+-- A row access policy returns TRUE for the rows a role may see.
+-- Engineers and PII analysts see every region. Analysts see Europe only
+CREATE OR REPLACE ROW ACCESS POLICY RAP_REGION AS (rgn STRING) RETURNS BOOLEAN -&gt;
+  CASE
+    WHEN IS_ROLE_IN_SESSION('M8_ENGINEER') OR IS_ROLE_IN_SESSION('M8_PII_ANALYST') THEN TRUE
+    ELSE rgn = 'EUROPE'
+  END;
+
+ALTER TABLE CUSTOMER_PII ADD ROW ACCESS POLICY RAP_REGION ON (region_name);
+
+USE SECONDARY ROLES NONE;
+
+USE ROLE M8_ANALYST;
+SELECT region_name, COUNT(*) AS customers
+FROM   COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII
+GROUP BY region_name;                                  -- EUROPE only
+
+USE ROLE M8_ENGINEER;
+SELECT region_name, COUNT(*) AS customers
+FROM   COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII
+GROUP BY region_name ORDER BY region_name;             -- all five regions
+
+-- Remove it again, so the exercise below sees every row
+USE ROLE SYSADMIN;
+ALTER TABLE CUSTOMER_PII DROP ROW ACCESS POLICY RAP_REGION;</code></pre>
+      </div>
+      <p>Masking hides values inside rows, and a row access policy hides the rows themselves. They work together, and you often need both. Compare this with Module 7. There we filtered with a secure view and a control table. A row access policy applies the same idea at the table, so it cannot be bypassed by going around the view.</p>
+
+      <h4><em>Step 7</em>Classify columns with tags</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M8_GOVERNANCE;
+
+-- A tag is a label with an optional list of allowed values
+CREATE OR REPLACE TAG PII_LEVEL
+  ALLOWED_VALUES 'none', 'low', 'high'
+  COMMENT = 'How sensitive a column is';
+
+ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_name    SET TAG PII_LEVEL = 'high';
+ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_phone   SET TAG PII_LEVEL = 'high';
+ALTER TABLE CUSTOMER_PII MODIFY COLUMN c_acctbal SET TAG PII_LEVEL = 'low';
+
+-- Which columns carry a tag?
+SELECT column_name, tag_name, tag_value
+FROM   TABLE(INFORMATION_SCHEMA.TAG_REFERENCES_ALL_COLUMNS(
+         'COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII', 'TABLE'))
+ORDER BY column_name;
+
+-- The next level, which we only read about here: attach a masking policy to the tag,
+-- and every text column carrying that tag is masked, now and in the future
+-- ALTER TAG PII_LEVEL SET MASKING POLICY MASK_NAME;</code></pre>
+      </div>
+      <p>Tags turn "which columns are sensitive?" from tribal knowledge into data you can query. Once a column is tagged, governance can follow the tag across hundreds of tables, instead of someone remembering to protect each column by hand.</p>
+
+      <h4><em>Step 8</em>Habits that keep an account safe</h4>
+      <ul class="lines">
+        <li>Do daily work with a custom or functional role, and keep <code>ACCOUNTADMIN</code> for account-level tasks and billing.</li>
+        <li>Grant privileges to roles and never to users, and roll every custom role up to <code>SYSADMIN</code>.</li>
+        <li>Use <code>ALL</code> and <code>FUTURE</code> grants together, so new objects are covered from day one.</li>
+        <li>Separate roles that read data from roles that see personal data, as we did with the engineer and the PII analyst.</li>
+        <li>Test access with <code>USE SECONDARY ROLES NONE</code>, so a test shows what the role alone can do.</li>
+      </ul>
+      <p>One more tool for the same goal is the managed access schema. In it, only the schema owner, or a role with the manage grants privilege, can hand out privileges on its objects. Object owners lose that right, so grants stay in one place. You can try it right now.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE OR REPLACE SCHEMA COURSE_DB.M8_MANAGED WITH MANAGED ACCESS;
+
+SHOW SCHEMAS LIKE 'M8_MANAGED' IN DATABASE COURSE_DB;   -- the options column says MANAGED ACCESS
+
+DROP SCHEMA COURSE_DB.M8_MANAGED;</code></pre>
+      </div>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m8-exercise" aria-labelledby="m8-ex-t">
+      <div class="part-head">
+        <h3 id="m8-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">The compliance team has a new request. They want an auditor who can check real phone numbers but who should never see names or balances. Start every worksheet with <code>USE SECONDARY ROLES NONE;</code>.</p>
+      <div class="task">
+        <h4>Add an auditor and publish a safe summary</h4>
+        <ol>
+          <li>Create a role <code>M8_AUDITOR</code> that can read <code>CUSTOMER_PII</code> and nothing else in the schema. Roll it up to <code>SYSADMIN</code> and grant it to your user.</li>
+          <li>Change <code>MASK_PHONE</code> so that <code>M8_AUDITOR</code> also sees the real number. You must not detach the policy from the column. Then, as the auditor, select a few rows and confirm that the phone is real while the name and balance are masked.</li>
+          <li>As <code>M8_ANALYST</code>, try to calculate the average account balance for each market segment. What do you get, and why?</li>
+          <li>As <code>SYSADMIN</code>, publish a table <code>SEGMENT_BALANCES</code> with the customer count and average balance for each segment. Show that <code>M8_ANALYST</code> can read it without any new grant.</li>
+          <li>Write one query that lists every column of <code>CUSTOMER_PII</code> that has a masking policy, together with the policy name.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m8-solution" aria-labelledby="m8-sol-t">
+      <div class="part-head">
+        <h3 id="m8-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">When your auditor sees a real phone and a masked name, open my answer.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m8_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE SECONDARY ROLES NONE;
+
+-- Task 1: the role, its place in the hierarchy, and its privileges
+USE ROLE USERADMIN;
+CREATE ROLE IF NOT EXISTS M8_AUDITOR COMMENT = 'Module 8: reads phone numbers only';
+GRANT ROLE M8_AUDITOR TO ROLE SYSADMIN;
+SET me = CURRENT_USER();
+GRANT ROLE M8_AUDITOR TO USER IDENTIFIER($me);
+
+USE ROLE SYSADMIN;
+GRANT USAGE  ON WAREHOUSE LEARN_WH                 TO ROLE M8_AUDITOR;
+GRANT USAGE  ON DATABASE  COURSE_DB                TO ROLE M8_AUDITOR;
+GRANT USAGE  ON SCHEMA    COURSE_DB.M8_GOVERNANCE  TO ROLE M8_AUDITOR;
+GRANT SELECT ON TABLE     COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII TO ROLE M8_AUDITOR;
+
+-- Task 2: update the policy in place, then test as the auditor
+ALTER MASKING POLICY COURSE_DB.M8_GOVERNANCE.MASK_PHONE SET BODY -&gt;
+  CASE WHEN IS_ROLE_IN_SESSION('M8_PII_ANALYST')
+         OR IS_ROLE_IN_SESSION('M8_AUDITOR') THEN val
+       ELSE CONCAT('***-***-', RIGHT(val, 4))
+  END;
+
+USE ROLE M8_AUDITOR;
+SELECT c_custkey, c_name, c_phone, c_acctbal
+FROM   COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII
+ORDER BY c_custkey
+LIMIT 5;                                  -- real phone, masked name and balance
+
+-- Task 3: the analyst's average balance
+USE ROLE M8_ANALYST;
+SELECT c_mktsegment,
+       COUNT(*)                   AS customers,
+       ROUND(AVG(c_acctbal), 2)   AS avg_balance        -- NULL for every segment
+FROM   COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII
+GROUP BY c_mktsegment;
+
+-- Task 4: publish the aggregate as an ordinary table
+USE ROLE SYSADMIN;
+CREATE OR REPLACE TABLE COURSE_DB.M8_GOVERNANCE.SEGMENT_BALANCES AS
+SELECT c_mktsegment,
+       COUNT(*)                 AS customers,
+       ROUND(AVG(c_acctbal), 2) AS avg_balance
+FROM   COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII
+GROUP BY c_mktsegment;
+
+USE ROLE M8_ANALYST;
+SELECT * FROM COURSE_DB.M8_GOVERNANCE.SEGMENT_BALANCES ORDER BY c_mktsegment;
+
+-- Task 5: every column with a masking policy
+USE ROLE SYSADMIN;
+SELECT policy_name, ref_column_name
+FROM   TABLE(INFORMATION_SCHEMA.POLICY_REFERENCES(
+         REF_ENTITY_NAME   =&gt; 'COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII',
+         REF_ENTITY_DOMAIN =&gt; 'TABLE'))
+ORDER BY ref_column_name;
+
+-- Optional clean-up when you have finished the module. Remove the comment marks to run it
+-- USE ROLE SYSADMIN;
+-- ALTER TABLE COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII MODIFY COLUMN c_name    UNSET MASKING POLICY;
+-- ALTER TABLE COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII MODIFY COLUMN c_phone   UNSET MASKING POLICY;
+-- ALTER TABLE COURSE_DB.M8_GOVERNANCE.CUSTOMER_PII MODIFY COLUMN c_acctbal UNSET MASKING POLICY;
+-- DROP MASKING POLICY COURSE_DB.M8_GOVERNANCE.MASK_NAME;
+-- DROP MASKING POLICY COURSE_DB.M8_GOVERNANCE.MASK_PHONE;
+-- DROP MASKING POLICY COURSE_DB.M8_GOVERNANCE.MASK_BALANCE;
+-- USE ROLE USERADMIN;
+-- DROP ROLE M8_AUDITOR;  DROP ROLE M8_PII_ANALYST;  DROP ROLE M8_ENGINEER;  DROP ROLE M8_ANALYST;</code></pre>
+          </div>
+          <p><b>Task 2.</b> Changing the body updates every column that uses the policy, and nothing had to be detached or re-attached. The auditor still sees a masked name and balance, because <code>MASK_NAME</code> and <code>MASK_BALANCE</code> never mention that role.</p>
+          <p><b>Task 3.</b> The average is <code>NULL</code> for every segment. The balance column is masked before the calculation runs, so the analyst's query averages a column of nothing. The customer counts still work, because counting rows does not need the masked values.</p>
+          <p><b>Task 4.</b> The new table has no masking policy on it, because it holds only aggregates and no individual's balance. The analyst reads it because of the future grant from the setup. Publishing a summary table for roles that need totals is the common alternative to unmasking a column.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m8-check" aria-labelledby="m8-check-t">
+      <div class="part-head"><h3 id="m8-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="A grant on future tables applies to tables created in the schema after the grant. A grant on all tables covers only the tables that exist now, so you normally use both.">
+          <p>What does <code>GRANT SELECT ON FUTURE TABLES IN SCHEMA</code> do?</p>
+          <div class="opts">
+            <button type="button">Gives access to every table that exists today</button>
+            <button type="button">Gives access to tables created in the schema from now on</button>
+            <button type="button">Gives access to tables in every schema</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="A masking policy is applied when the query runs. The stored data is unchanged, and the role of the person running the query decides whether they see the real or the masked value.">
+          <p>What happens to the stored data when you attach a masking policy to a column?</p>
+          <div class="opts">
+            <button type="button">It is overwritten with masked values</button>
+            <button type="button">It is copied to a hidden table</button>
+            <button type="button">Nothing, the masking happens when a query runs</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="Rolling custom roles up to SYSADMIN means SYSADMIN inherits their privileges, so it can still manage the objects they create. Otherwise those objects would sit outside the normal hierarchy.">
+          <p>Why do we grant custom roles to SYSADMIN?</p>
+          <div class="opts">
+            <button type="button">So SYSADMIN inherits them and can manage the objects they own</button>
+            <button type="button">So they can create users</button>
+            <button type="button">So they run faster</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain RBAC in a sentence, and build a role hierarchy that rolls up to <code>SYSADMIN</code>.</li>
+          <li>Grant privileges with <code>ALL</code> and <code>FUTURE</code> grants, and test a role on its own.</li>
+          <li>Protect columns with masking policies that check <code>IS_ROLE_IN_SESSION</code>, and change them in place.</li>
+          <li>Restrict rows with a row access policy, and classify columns with tags.</li>
+          <li>List the habits that keep an account safe, including managed access schemas.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-9.html">Module 9</a>, Advanced Engineering. We build incremental pipelines with streams, tasks and dynamic tables.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 8.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

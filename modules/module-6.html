@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 6: Time Travel, Fail-safe and Zero-Copy Cloning · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="6">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-6" aria-labelledby="m6-title">
+    <div class="m-head">
+      <span class="m-tag">Module 6</span>
+      <h2 id="m6-title">Time Travel, Fail-safe and Zero-Copy Cloning</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Uses <code>CUSTOMER</code> and <code>SUPPLIER</code> from <code>TPCH_SF1</code></li>
+        <li>Runs on <code>LEARN_WH</code>, and clones add almost no storage</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m6-intro">1 Introduction</a></li>
+        <li><a href="#m6-setup">2 Data setup</a></li>
+        <li><a href="#m6-walk">3 Walkthrough</a></li>
+        <li><a href="#m6-exercise">4 Exercise</a></li>
+        <li><a href="#m6-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m6-intro" aria-labelledby="m6-intro-t">
+      <div class="part-head">
+        <h3 id="m6-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 6. This is the module people remember, because it is where Snowflake saves you from your own mistakes.</p>
+      <p class="say">Picture it. It is late, you run an <code>UPDATE</code> and forget the <code>WHERE</code> clause. Or you drop the wrong table. In most databases you now go looking for last night's backup and hope. In Snowflake you can usually fix it in about a minute. Three features make that possible, and they build on each other.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Feature</th><th>What it gives you</th><th>Who can use it</th></tr></thead>
+          <tbody>
+            <tr><td>Time Travel</td><td>Query, clone or restore data as it was at an earlier moment, and bring back dropped tables, schemas and databases with <code>UNDROP</code>.</td><td>You, with plain SQL, for the retention period you configured.</td></tr>
+            <tr><td>Fail-safe</td><td>A last seven-day safety net after Time Travel ends, for disaster recovery. You cannot query it.</td><td>Snowflake Support only, and only for permanent tables.</td></tr>
+            <tr><td>Zero-copy cloning</td><td>An instant copy of a table, schema or database that shares the original's storage until one of them changes.</td><td>You, any time, with <code>CLONE</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Every change you make to a table creates new micro-partitions and keeps the old ones for a while. Time Travel is simply Snowflake not throwing those old partitions away yet. How long it keeps them depends on your edition and your table type. Move the controls below and watch the recovery window change.</p>
+
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="lf-type">Table type</label>
+            <select id="lf-type">
+              <option value="perm" selected>Permanent</option>
+              <option value="trans">Transient</option>
+              <option value="temp">Temporary</option>
+            </select>
+          </div>
+          <div>
+            <label for="lf-ed">Edition</label>
+            <select id="lf-ed">
+              <option value="std">Standard</option>
+              <option value="ent" selected>Enterprise or higher</option>
+            </select>
+          </div>
+          <div>
+            <label for="lf-days">Retention setting: <span id="lf-days-out">30 days</span></label>
+            <input type="range" id="lf-days" min="0" max="90" value="30">
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="lf-big">30 days</span>
+          <span id="lf-detail"></span>
+        </div>
+        <div class="life" aria-hidden="true">
+          <div class="life-track"><span class="seg tt" id="lf-tt"></span><span class="seg fs" id="lf-fs"></span></div>
+          <div class="life-scale"><span>The moment data changes</span><span>Day 97</span></div>
+        </div>
+        <ul class="life-key" id="lf-key"></ul>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Mistakes become small events.</b> A bad update or an accidental drop is a short recovery job, not an outage and not a restore from backup.</li>
+        <li><b>You can reproduce yesterday.</b> When someone asks why a report changed, you can run the same query against the table as it was at the earlier time and compare.</li>
+        <li><b>Dev and test environments cost almost nothing.</b> A clone of a production schema appears in seconds, and you only pay for the data you change in it.</li>
+        <li><b>Retention is a cost decision.</b> Changed data is kept for the whole retention period, so a busy table with a long retention costs more storage. Staging tables that are reloaded constantly are better as transient tables with short retention.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"What is the difference between Time Travel and Fail-safe?" Here is my answer: "Time Travel lets users query, clone and restore data as it existed within the retention period, which defaults to one day and can go up to 90 days on Enterprise edition for permanent tables. Fail-safe is a further seven days for permanent tables that I cannot configure or query. Only Snowflake Support can recover data from it, so I treat it as disaster recovery and not as a backup I control." If they follow up on cloning: "A clone is a metadata operation. It shares the source's micro-partitions and only consumes new storage as the clone or the source diverges."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m6-setup" aria-labelledby="m6-setup-t">
+      <div class="part-head">
+        <h3 id="m6-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We need a table worth damaging. Let's copy the customers into our own schema, twice: once as a normal permanent table and once as a transient table, so we can compare how they behave.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m6_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M6_TIME_TRAVEL;
+USE SCHEMA COURSE_DB.M6_TIME_TRAVEL;
+
+-- A permanent table with 150,000 customers
+CREATE OR REPLACE TABLE CUSTOMERS AS
+  SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER;
+
+-- Say the retention period out loud, even though 1 day is already the default
+ALTER TABLE CUSTOMERS SET DATA_RETENTION_TIME_IN_DAYS = 1;
+
+-- The same data in a transient table: cheaper, and with no Fail-safe
+CREATE OR REPLACE TRANSIENT TABLE CUSTOMERS_TRANSIENT AS
+  SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER;
+
+-- Check both
+SELECT COUNT(*) AS permanent_rows FROM CUSTOMERS;             -- expect 150000
+SELECT COUNT(*) AS transient_rows FROM CUSTOMERS_TRANSIENT;   -- expect 150000</code></pre>
+      </div>
+      <p class="say">Time Travel can only reach back as far as a table has existed, so the walkthrough works from the moment these tables were created. Run the walkthrough steps in order and in one session, because we use a session variable to remember a moment in time.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m6-walk" aria-labelledby="m6-walk-t">
+      <div class="part-head">
+        <h3 id="m6-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">We are going to break the table on purpose, look at the past, and then repair it. Follow along and keep your results next to mine.</p>
+
+      <h4><em>Step 1</em>Check the retention setting</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- The table type and retention for every table in the schema
+SHOW TABLES IN SCHEMA COURSE_DB.M6_TIME_TRAVEL;
+
+SELECT "name", "kind", "retention_time" AS retention_days
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "name";
+
+-- The setting can be defined at account, database, schema or table level.
+-- This shows which value the table is using and where it came from
+SHOW PARAMETERS LIKE 'DATA_RETENTION_TIME_IN_DAYS' IN TABLE CUSTOMERS;</code></pre>
+      </div>
+      <p>You should see <code>TABLE</code> and <code>TRANSIENT</code> as the kinds, each with 1 day. A lower level overrides a higher one, which is why teams often set a long retention on a few important tables and leave the rest at the default.</p>
+
+      <h4><em>Step 2</em>Remember a moment, then break the table</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Remember "now" in a session variable. This is our safe point
+SET restore_point = (SELECT CURRENT_TIMESTAMP());
+
+-- What the table looks like at the safe point
+SELECT COUNT(*)                   AS customers,
+       ROUND(SUM(c_acctbal), 2)   AS total_balance
+FROM   CUSTOMERS;
+
+-- Mistake 1: someone deletes a whole segment
+DELETE FROM CUSTOMERS WHERE c_mktsegment = 'BUILDING';
+
+-- Mistake 2: someone zeroes the balances of another segment
+UPDATE CUSTOMERS SET c_acctbal = 0 WHERE c_mktsegment = 'AUTOMOBILE';
+
+-- And now?
+SELECT COUNT(*)                   AS customers,
+       ROUND(SUM(c_acctbal), 2)   AS total_balance
+FROM   CUSTOMERS;</code></pre>
+      </div>
+      <p>Run the count before and after and write down both. The customer count drops by roughly a fifth, and the total balance falls with it. Nothing has gone wrong in Snowflake. The old versions of the data are simply waiting behind the scenes.</p>
+
+      <h4><em>Step 3</em>Query the past</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Way 1: at a timestamp. Our saved safe point
+SELECT COUNT(*) AS customers_then
+FROM   CUSTOMERS AT(TIMESTAMP =&gt; $restore_point);
+
+-- Way 2: at an offset in seconds from now. This one needs a table older than the offset.
+-- Change -300 to a smaller number if you created the tables less than five minutes ago
+SELECT COUNT(*) AS customers_5_min_ago
+FROM   CUSTOMERS AT(OFFSET =&gt; -300);
+
+-- Way 3: just before a particular statement ran. First find the DELETE in your history
+SELECT query_id, LEFT(query_text, 60) AS query_start, start_time
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 30))
+WHERE  query_text ILIKE 'DELETE FROM CUSTOMERS%'
+ORDER BY start_time DESC
+LIMIT 1;
+
+-- Paste that query_id between the quotes, then run this
+SELECT COUNT(*) AS customers_before_delete
+FROM   CUSTOMERS BEFORE(STATEMENT =&gt; '&lt;paste-query-id-here&gt;');</code></pre>
+      </div>
+      <p>Each of these asks the same table a question about an earlier moment. <code>AT</code> includes changes made at exactly that moment, and <code>BEFORE</code> stops just short of a statement. The statement form is my favorite for undoing a mistake, because you do not have to guess a time.</p>
+
+      <div class="note">
+        <b class="lbl">If the variable does not work in your worksheet</b>
+        <p>Run <code>SELECT $restore_point;</code> and copy the value it shows. Then paste it in as a literal, for example <code>AT(TIMESTAMP =&gt; '2026-11-11 12:40:00'::TIMESTAMP_LTZ)</code>, and carry on.</p>
+      </div>
+
+      <h4><em>Step 4</em>Find out exactly what changed</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Customers that existed at the safe point but are gone now
+SELECT COUNT(*) AS deleted_customers
+FROM (
+  SELECT c_custkey FROM CUSTOMERS AT(TIMESTAMP =&gt; $restore_point)
+  MINUS
+  SELECT c_custkey FROM CUSTOMERS
+);
+
+-- Which segments had their balances changed?
+SELECT c_mktsegment,
+       ROUND(SUM(c_acctbal), 2) AS balance_now
+FROM   CUSTOMERS
+GROUP BY c_mktsegment
+ORDER BY c_mktsegment;
+
+SELECT c_mktsegment,
+       ROUND(SUM(c_acctbal), 2) AS balance_then
+FROM   CUSTOMERS AT(TIMESTAMP =&gt; $restore_point)
+GROUP BY c_mktsegment
+ORDER BY c_mktsegment;</code></pre>
+      </div>
+      <p>This is how I investigate before I fix anything. Compare "then" and "now", confirm the damage is what you think it is, and only then repair it. Segment BUILDING is missing from the first list, and AUTOMOBILE shows a balance of zero.</p>
+
+      <h4><em>Step 5</em>Restore the table with a clone, then swap</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Clone the table as it was at the safe point. A clone can be taken from the past
+CREATE OR REPLACE TABLE CUSTOMERS_RESTORED
+  CLONE CUSTOMERS AT(TIMESTAMP =&gt; $restore_point);
+
+-- Check it before you trust it
+SELECT COUNT(*) AS customers, ROUND(SUM(c_acctbal), 2) AS total_balance
+FROM   CUSTOMERS_RESTORED;                 -- the same numbers as the safe point
+
+-- Exchange the two names in one atomic step
+ALTER TABLE CUSTOMERS SWAP WITH CUSTOMERS_RESTORED;
+
+SELECT COUNT(*) AS customers, ROUND(SUM(c_acctbal), 2) AS total_balance
+FROM   CUSTOMERS;                          -- repaired
+
+-- CUSTOMERS_RESTORED now holds the damaged data. Keep it for an audit, or drop it
+-- DROP TABLE CUSTOMERS_RESTORED;</code></pre>
+      </div>
+      <p>I prefer this to inserting the missing rows back, because it repairs deletes, updates and inserts all at once and the swap is instant. One thing to remember: after a swap, check that grants and any dependent objects still look the way you expect. I also avoid <code>CREATE OR REPLACE TABLE CUSTOMERS CLONE CUSTOMERS AT(...)</code>, because the replaced table is the one you are cloning from.</p>
+
+      <h4><em>Step 6</em>Drop a table and bring it back</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">DROP TABLE CUSTOMERS;
+
+SELECT COUNT(*) FROM CUSTOMERS;            -- fails: the table does not exist
+
+-- Dropped objects are kept for the retention period. HISTORY shows them
+SHOW TABLES HISTORY LIKE 'CUSTOMERS' IN SCHEMA COURSE_DB.M6_TIME_TRAVEL;
+
+UNDROP TABLE CUSTOMERS;
+
+SELECT COUNT(*) AS customers FROM CUSTOMERS;   -- back, with the restored data</code></pre>
+      </div>
+      <p><code>UNDROP</code> also works for schemas and databases, which means one careless <code>DROP DATABASE</code> can also be reversed. There is a catch. If you create a new table with the same name first, the undrop fails, so rename the new one out of the way. The same applies after <code>CREATE OR REPLACE</code>, because that drops the old version under the same name.</p>
+
+      <h4><em>Step 7</em>Zero-copy cloning</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- An instant developer copy
+CREATE OR REPLACE TABLE CUSTOMERS_DEV CLONE CUSTOMERS;
+
+-- Change the clone only
+UPDATE CUSTOMERS_DEV
+SET    c_comment = 'dev only edit'
+WHERE  c_mktsegment = 'MACHINERY';
+
+-- The original is untouched
+SELECT 'original' AS tbl, COUNT_IF(c_comment = 'dev only edit') AS edited_rows FROM CUSTOMERS
+UNION ALL
+SELECT 'clone',           COUNT_IF(c_comment = 'dev only edit')                 FROM CUSTOMERS_DEV;
+
+-- Clones work on whole schemas too. Every table inside comes along
+CREATE OR REPLACE SCHEMA COURSE_DB.M6_SANDBOX CLONE COURSE_DB.M6_TIME_TRAVEL;
+SHOW TABLES IN SCHEMA COURSE_DB.M6_SANDBOX;
+
+-- Databases can be cloned as well. Do not run this one, it would copy every module you built:
+-- CREATE DATABASE COURSE_DB_DEV CLONE COURSE_DB;</code></pre>
+      </div>
+      <p>The clone appeared instantly because Snowflake copied no data. It only created new metadata that points at the same micro-partitions. When you updated the clone, Snowflake wrote new partitions for the changed rows, and only those are stored separately. The two tables are now fully independent. Cloning is the reason a team can give every developer a private copy of production data without a storage bill to match.</p>
+
+      <h4><em>Step 8</em>See where the storage goes</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT table_name,
+       ROUND(active_bytes / 1024 / 1024, 2)             AS active_mb,
+       ROUND(time_travel_bytes / 1024 / 1024, 2)        AS time_travel_mb,
+       ROUND(failsafe_bytes / 1024 / 1024, 2)           AS failsafe_mb,
+       ROUND(retained_for_clone_bytes / 1024 / 1024, 2) AS retained_for_clone_mb
+FROM   COURSE_DB.INFORMATION_SCHEMA.TABLE_STORAGE_METRICS
+WHERE  table_schema = 'M6_TIME_TRAVEL'
+ORDER BY table_name;
+
+-- Transient tables cannot keep more than one day of Time Travel. This should be refused
+ALTER TABLE CUSTOMERS_TRANSIENT SET DATA_RETENTION_TIME_IN_DAYS = 5;
+
+-- Time Travel can be switched off for a table. Then there is nothing to restore from
+ALTER TABLE CUSTOMERS_TRANSIENT SET DATA_RETENTION_TIME_IN_DAYS = 0;</code></pre>
+      </div>
+      <p>Read the columns as four kinds of storage. <code>active_mb</code> is the data in use now. <code>time_travel_mb</code> is the old versions kept for your retention window. <code>failsafe_mb</code> is the seven-day tail that follows, and it stays at zero today, because data only moves into Fail-safe after its Time Travel period ends. Check again in a few days. The clone columns show data that a table must keep because a clone still points at it. The view may take a little while to catch up with recent changes.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m6-exercise" aria-labelledby="m6-ex-t">
+      <div class="part-head">
+        <h3 id="m6-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now it is your turn to be the one who saves the day. You will break a supplier table and then repair it without any <code>INSERT</code> statements. Work in <code>COURSE_DB.M6_TIME_TRAVEL</code>.</p>
+      <div class="task">
+        <h4>Break it, find it, fix it</h4>
+        <ol>
+          <li>Create <code>SUPPLIERS_EX</code> as a copy of <code>SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.SUPPLIER</code>. Save the current time in a variable called <code>ex_ts</code>. Then run these two statements to damage it: <code>UPDATE SUPPLIERS_EX SET s_acctbal = 0 WHERE s_nationkey = 5;</code> and <code>DELETE FROM SUPPLIERS_EX WHERE s_nationkey = 7;</code></li>
+          <li>Write one query that returns two rows, "before" and "now", each with the number of suppliers and the total account balance rounded to 2 decimals.</li>
+          <li>Restore the table to its state at <code>ex_ts</code> with a clone and a swap. Then prove the numbers match the "before" row.</li>
+          <li>Create a schema <code>M6_EX_DEV</code> as a clone of <code>M6_TIME_TRAVEL</code>. Change the name of supplier 1 in the clone only, and show both names side by side.</li>
+          <li>Drop <code>SUPPLIERS_EX</code> and bring it back. Prove it is back with a row count.</li>
+          <li>A table called <code>STG_SUPPLIERS</code> is emptied and reloaded every hour, and nobody ever needs to recover it. Write the statement that creates it in the cheapest sensible way, with two columns, <code>s_suppkey</code> and <code>s_name</code>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m6-solution" aria-labelledby="m6-sol-t">
+      <div class="part-head">
+        <h3 id="m6-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Once your table is repaired and the numbers match, open my version.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m6_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M6_TIME_TRAVEL;
+
+-- Task 1: create, remember the time, then damage
+CREATE OR REPLACE TABLE SUPPLIERS_EX AS
+  SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.SUPPLIER;
+
+SET ex_ts = (SELECT CURRENT_TIMESTAMP());
+
+UPDATE SUPPLIERS_EX SET s_acctbal = 0 WHERE s_nationkey = 5;
+DELETE FROM SUPPLIERS_EX WHERE s_nationkey = 7;
+
+-- Task 2: before and now, side by side
+SELECT 'before' AS state,
+       COUNT(*) AS suppliers,
+       ROUND(SUM(s_acctbal), 2) AS total_balance
+FROM   SUPPLIERS_EX AT(TIMESTAMP =&gt; $ex_ts)
+UNION ALL
+SELECT 'now',
+       COUNT(*),
+       ROUND(SUM(s_acctbal), 2)
+FROM   SUPPLIERS_EX;
+
+-- Task 3: restore with a clone, then swap, then verify
+CREATE OR REPLACE TABLE SUPPLIERS_EX_FIXED
+  CLONE SUPPLIERS_EX AT(TIMESTAMP =&gt; $ex_ts);
+
+ALTER TABLE SUPPLIERS_EX SWAP WITH SUPPLIERS_EX_FIXED;
+
+SELECT COUNT(*) AS suppliers,               -- expect 10000
+       ROUND(SUM(s_acctbal), 2) AS total_balance
+FROM   SUPPLIERS_EX;
+
+-- Task 4: a schema clone, a change in the clone only, and a comparison
+CREATE OR REPLACE SCHEMA COURSE_DB.M6_EX_DEV CLONE COURSE_DB.M6_TIME_TRAVEL;
+
+UPDATE COURSE_DB.M6_EX_DEV.SUPPLIERS_EX
+SET    s_name = 'CHANGED IN DEV'
+WHERE  s_suppkey = 1;
+
+SELECT 'original' AS copy, s_name FROM COURSE_DB.M6_TIME_TRAVEL.SUPPLIERS_EX WHERE s_suppkey = 1
+UNION ALL
+SELECT 'dev',              s_name FROM COURSE_DB.M6_EX_DEV.SUPPLIERS_EX       WHERE s_suppkey = 1;
+
+-- Task 5: drop and undrop
+DROP TABLE SUPPLIERS_EX;
+UNDROP TABLE SUPPLIERS_EX;
+SELECT COUNT(*) AS suppliers FROM SUPPLIERS_EX;
+
+-- Task 6: a transient table with no Time Travel for a reloaded staging area
+CREATE OR REPLACE TRANSIENT TABLE STG_SUPPLIERS (
+  s_suppkey NUMBER,
+  s_name    VARCHAR
+)
+DATA_RETENTION_TIME_IN_DAYS = 0;
+
+-- Clean up the sandbox schema when you are done
+DROP SCHEMA IF EXISTS COURSE_DB.M6_EX_DEV;</code></pre>
+          </div>
+          <p><b>Task 2.</b> The "before" row shows 10,000 suppliers. The "now" row has fewer suppliers, and a lower total balance because nation 5 was zeroed and nation 7 was removed.</p>
+          <p><b>Task 3.</b> The clone reads the table as it was at <code>ex_ts</code>, so the swap puts the original data back under the original name. Both statements together took a moment and rewrote nothing. The damaged version is now called <code>SUPPLIERS_EX_FIXED</code>, which is a handy place to look if someone asks what went wrong.</p>
+          <p><b>Task 4.</b> The two names differ even though nothing was copied when the schema was cloned. The change was made after cloning, so only the clone stores new data.</p>
+          <p><b>Task 6.</b> A transient table has no Fail-safe, and with retention set to 0 it keeps no Time Travel data either. For data you can rebuild from a source, that is the cheapest option. For anything you cannot recreate, keep a permanent table and a sensible retention period.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m6-check" aria-labelledby="m6-check-t">
+      <div class="part-head"><h3 id="m6-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="0" data-why="Standard edition allows up to 1 day of Time Travel. Enterprise edition and higher allow up to 90 days for permanent tables.">
+          <p>What is the longest Time Travel period for a permanent table on Standard edition?</p>
+          <div class="opts">
+            <button type="button">1 day</button>
+            <button type="button">7 days</button>
+            <button type="button">90 days</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="A clone only creates new metadata that points at the existing micro-partitions. New storage is used only for data that later changes in either the clone or the source.">
+          <p>You clone a 5 TB table. How much extra storage does the clone use at that moment?</p>
+          <div class="opts">
+            <button type="button">5 TB, because it is a full copy</button>
+            <button type="button">Almost none, because it shares the original's storage</button>
+            <button type="button">Half the size, because it is compressed</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="Fail-safe is a seven-day period after Time Travel for permanent tables. You cannot query it, and only Snowflake Support can recover data from it.">
+          <p>Who can recover data that is in the Fail-safe period?</p>
+          <div class="opts">
+            <button type="button">Any user, with UNDROP</button>
+            <button type="button">The table owner, with AT and BEFORE</button>
+            <button type="button">Only Snowflake Support</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain Time Travel, Fail-safe and cloning, and who can use each.</li>
+          <li>Query a table with <code>AT</code> and <code>BEFORE</code> using a timestamp, an offset or a statement ID.</li>
+          <li>Repair a damaged table with a point-in-time clone and a swap, and recover drops with <code>UNDROP</code>.</li>
+          <li>Create instant clones of tables and schemas and explain how storage is shared.</li>
+          <li>Pick a table type and retention period with cost in mind.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-7.html">Module 7</a>, Data Sharing and Collaboration. We share live data with another account and explore the Snowflake Marketplace without copying anything.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 6.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

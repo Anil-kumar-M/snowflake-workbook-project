@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 16: Data Quality, Alerts and Observability · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="16">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-16" aria-labelledby="m16-title">
+    <div class="m-head">
+      <span class="m-tag">Module 16</span>
+      <h2 id="m16-title">Data Quality, Alerts and Observability</h2>
+      <ul class="m-meta">
+        <li>About 70 minutes</li>
+        <li>Uses a feed table we build, with a few bad rows planted on purpose</li>
+        <li>Data metric functions and access history need Enterprise edition</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m16-intro">1 Introduction</a></li>
+        <li><a href="#m16-setup">2 Data setup</a></li>
+        <li><a href="#m16-walk">3 Walkthrough</a></li>
+        <li><a href="#m16-exercise">4 Exercise</a></li>
+        <li><a href="#m16-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <section class="part" id="m16-intro" aria-labelledby="m16-intro-t">
+      <div class="part-head">
+        <h3 id="m16-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 16. A pipeline that runs is not a pipeline that works. The job can finish green while the data inside is late, duplicated or wrong, and the first person to notice is usually an executive reading a dashboard. This module is about noticing first.</p>
+      <p class="say">We work in three layers. Checks decide whether the data is good. Alerts tell a person when it is not. Observability lets you investigate afterwards: who touched the data, where it came from, and what failed.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Snowflake tools</th><th>Question it answers</th></tr></thead>
+          <tbody>
+            <tr><td>Checks</td><td>Plain SQL checks, system and custom data metric functions</td><td>Is this data complete, unique, fresh and valid?</td></tr>
+            <tr><td>Alerts</td><td>Alerts, notification integrations, email</td><td>Who must know, and how fast?</td></tr>
+            <tr><td>Observability</td><td>Query and task history, access history, object dependencies, lineage</td><td>What happened, who did it, and what is affected?</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Pick a symptom and see where I would look first.</p>
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="dq-sym">Symptom</label>
+            <select id="dq-sym">
+              <option value="late">The morning report shows yesterday's numbers</option>
+              <option value="wrong">Revenue includes negative values</option>
+              <option value="who">Someone says a sensitive table was read</option>
+              <option value="impact">We plan to change a column. What breaks?</option>
+              <option value="fail">A nightly job fails sometimes and nobody knows why</option>
+            </select>
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="dq-head"></span>
+          <span id="dq-detail"></span>
+        </div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Silent failures cost the most.</b> Bad data that reaches a decision does more harm than a job that visibly fails.</li>
+        <li><b>Alert fatigue is real.</b> An alert that fires every minute for a known issue gets muted. Alert on new problems, and keep the noise low.</li>
+        <li><b>Checks are cheap, and they are code.</b> Keep them in the repository next to the models, and run them in the same pipeline.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"How do you make sure data quality in a pipeline?" Here is my answer: "I check at three points: freshness of what arrives, structural checks such as nulls, duplicates and accepted values on what I build, and volume checks against recent history. In Snowflake I can use data metric functions attached to tables on a schedule, or tests in dbt. Failures go to an alert that notifies the owning team, and results are stored so I can trend them. For incidents I use query history, access history and lineage to find the cause and the impact."</p>
+      </div>
+    </section>
+
+    <section class="part" id="m16-setup" aria-labelledby="m16-setup-t">
+      <div class="part-head">
+        <h3 id="m16-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We build a feed table of 1000 orders, then plant three problems in it: a missing customer, a duplicate order and a negative price. A good check should find exactly these.</p>
+      <div class="code">
+        <div class="code-bar"><span>m16_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M16_QUALITY;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+CREATE WAREHOUSE IF NOT EXISTS M16_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+USE WAREHOUSE M16_WH;
+
+CREATE OR REPLACE TABLE ORDERS_FEED AS
+SELECT o_orderkey    AS order_id,
+       o_custkey     AS customer_id,
+       o_orderstatus AS status,
+       o_totalprice  AS total_price,
+       o_orderdate   AS order_date,
+       CURRENT_TIMESTAMP() AS loaded_at
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+WHERE  o_orderkey &lt;= 4000;
+
+-- Three planted problems
+INSERT INTO ORDERS_FEED VALUES (999991, NULL, 'O',  100.00, '1998-01-01', CURRENT_TIMESTAMP());  -- missing customer
+INSERT INTO ORDERS_FEED VALUES (999992, 5,    'O',  -50.00, '1998-01-01', CURRENT_TIMESTAMP());  -- negative price
+INSERT INTO ORDERS_FEED VALUES (1,      7,    'O',  100.00, '1998-01-01', CURRENT_TIMESTAMP());  -- duplicate key
+
+CREATE OR REPLACE TABLE ALERT_LOG (logged_at TIMESTAMP_LTZ, alert_name STRING, message STRING);
+
+SELECT COUNT(*) AS rows_in_feed FROM ORDERS_FEED;          -- 1003</code></pre>
+      </div>
+    </section>
+
+    <section class="part" id="m16-walk" aria-labelledby="m16-walk-t">
+      <div class="part-head">
+        <h3 id="m16-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+
+      <h4><em>Step 1</em>Checks in plain SQL</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TABLE DQ_RESULTS (check_name STRING, bad_rows NUMBER, checked_at TIMESTAMP_LTZ);
+
+INSERT INTO DQ_RESULTS
+SELECT 'null_customer_id', COUNT_IF(customer_id IS NULL), CURRENT_TIMESTAMP() FROM ORDERS_FEED
+UNION ALL
+SELECT 'duplicate_order_id', COUNT(*) - COUNT(DISTINCT order_id), CURRENT_TIMESTAMP() FROM ORDERS_FEED
+UNION ALL
+SELECT 'non_positive_price', COUNT_IF(total_price &lt;= 0), CURRENT_TIMESTAMP() FROM ORDERS_FEED;
+
+SELECT check_name, bad_rows, IFF(bad_rows = 0, 'PASS', 'FAIL') AS result
+FROM   DQ_RESULTS
+ORDER BY check_name;                      -- three FAIL rows, each with 1 bad row</code></pre>
+      </div>
+      <p>This works on any edition and is the foundation of every other tool. Each check is a query that counts bad rows, and zero means pass. Storing results in a table gives you history, so you can see whether quality is improving.</p>
+
+      <h4><em>Step 2</em>System data metric functions</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT SNOWFLAKE.CORE.NULL_COUNT(SELECT customer_id FROM ORDERS_FEED)      AS null_customers;     -- 1
+SELECT SNOWFLAKE.CORE.DUPLICATE_COUNT(SELECT order_id FROM ORDERS_FEED)    AS duplicate_orders;   -- 1
+SELECT SNOWFLAKE.CORE.FRESHNESS(SELECT loaded_at FROM ORDERS_FEED)         AS seconds_since_load;</code></pre>
+      </div>
+      <p>These are Snowflake's built-in metrics. Each takes a query that selects the column or columns to measure. The function names and the way you pass the data are as I know them, and they are among the newer features, so if a call is rejected, check the current list of system data metric functions in the documentation. The idea matters more than the exact spelling: a metric is a function that turns a column into a number you can watch.</p>
+
+      <h4><em>Step 3</em>A custom metric, attached and scheduled</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- One-time privileges for scheduled metrics
+USE ROLE ACCOUNTADMIN;
+GRANT EXECUTE DATA METRIC FUNCTION ON ACCOUNT TO ROLE SYSADMIN;
+GRANT DATABASE ROLE SNOWFLAKE.DATA_METRIC_USER TO ROLE SYSADMIN;
+GRANT APPLICATION ROLE SNOWFLAKE.DATA_QUALITY_MONITORING_VIEWER TO ROLE SYSADMIN;
+
+USE ROLE SYSADMIN;
+USE WAREHOUSE M16_WH;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+-- Your own metric: how many prices are zero or negative?
+CREATE OR REPLACE DATA METRIC FUNCTION NON_POSITIVE_PRICE(arg_t TABLE(price NUMBER))
+RETURNS NUMBER
+AS 'SELECT COUNT(*) FROM arg_t WHERE price &lt;= 0';
+
+SELECT NON_POSITIVE_PRICE(SELECT total_price FROM ORDERS_FEED) AS bad_prices;     -- 1
+
+-- Attach metrics to the table and give it a schedule
+ALTER TABLE ORDERS_FEED SET DATA_METRIC_SCHEDULE = '5 MINUTE';
+ALTER TABLE ORDERS_FEED ADD DATA METRIC FUNCTION NON_POSITIVE_PRICE ON (total_price);
+ALTER TABLE ORDERS_FEED ADD DATA METRIC FUNCTION SNOWFLAKE.CORE.NULL_COUNT ON (customer_id);
+
+-- Results appear after the first scheduled run, so check back in a few minutes
+SELECT measurement_time, metric_name, value
+FROM   SNOWFLAKE.LOCAL.DATA_QUALITY_MONITORING_RESULTS
+WHERE  table_name = 'ORDERS_FEED'
+ORDER BY measurement_time DESC;</code></pre>
+      </div>
+      <p>This is the big step up from step 1. The metric now runs by itself every five minutes, and the results are stored for you. A table has one schedule, which applies to all the metrics attached to it. These features need Enterprise edition, and the privilege and view names can change, so treat this step as one to confirm against the documentation. If your account cannot run it, step 1 still gives you the same protection.</p>
+
+      <h4><em>Step 4</em>An alert that writes to a log</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+GRANT EXECUTE ALERT ON ACCOUNT TO ROLE SYSADMIN;
+USE ROLE SYSADMIN;
+USE WAREHOUSE M16_WH;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+CREATE OR REPLACE ALERT BAD_PRICE_ALERT
+  WAREHOUSE = M16_WH
+  SCHEDULE  = '1 MINUTE'
+  IF (EXISTS (
+        SELECT 1
+        FROM   ORDERS_FEED
+        WHERE  total_price &lt;= 0
+          AND  loaded_at BETWEEN SNOWFLAKE.ALERT.LAST_SUCCESSFUL_SCHEDULED_TIME()
+                             AND SNOWFLAKE.ALERT.SCHEDULED_TIME()
+  ))
+  THEN INSERT INTO ALERT_LOG VALUES (CURRENT_TIMESTAMP(), 'BAD_PRICE_ALERT', 'non-positive price loaded');
+
+-- Alerts start suspended
+ALTER ALERT BAD_PRICE_ALERT RESUME;
+
+-- Now a new bad row arrives
+INSERT INTO ORDERS_FEED VALUES (999993, 9, 'O', -1.00, '1998-01-02', CURRENT_TIMESTAMP());
+
+-- Wait two minutes, then look
+SELECT * FROM ALERT_LOG ORDER BY logged_at DESC;
+
+SELECT name, state, scheduled_time
+FROM   TABLE(INFORMATION_SCHEMA.ALERT_HISTORY(
+         SCHEDULED_TIME_RANGE_START =&gt; DATEADD('hour', -1, CURRENT_TIMESTAMP())))
+ORDER BY scheduled_time DESC;</code></pre>
+      </div>
+      <p>An alert has three parts: a schedule, a condition and an action. The <code>IF (EXISTS ...)</code> condition is checked every minute, and the action runs only when it returns a row. Look at the time window. It looks only at rows loaded since the last successful check, so the same bad row does not raise the alert again and again. That one detail is what keeps an alert useful. In the history, the state <code>TRIGGERED</code> means the action ran and <code>CONDITION_FALSE</code> means all is well.</p>
+      <p>Logging to a table is the simplest action. In real life you would notify someone. That takes a notification integration and a verified recipient, so I show it without running it:</p>
+      <div class="code">
+        <div class="code-bar"><span>email_action.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Not run in this course: needs a verified email address
+-- CREATE NOTIFICATION INTEGRATION M16_EMAIL
+--   TYPE = EMAIL ENABLED = TRUE ALLOWED_RECIPIENTS = ('team@example.com');
+--
+-- ...and then, as the alert action:
+-- THEN CALL SYSTEM$SEND_EMAIL('M16_EMAIL', 'team@example.com',
+--                             'Bad prices in ORDERS_FEED', 'Check the load.');</code></pre>
+      </div>
+      <p>One cost warning, in the spirit of Module 11. This alert wakes the warehouse every minute to evaluate its condition. Suspend it as soon as you have seen it work, which the clean-up step does.</p>
+
+      <h4><em>Step 5</em>Find failures</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Cause a failure on purpose. This statement fails
+SELECT 1 / 0;
+
+-- Recent failures, with no delay
+SELECT start_time, user_name, error_code, LEFT(error_message, 80) AS error, LEFT(query_text, 60) AS query
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY(RESULT_LIMIT =&gt; 200))
+WHERE  execution_status = 'FAILED_WITH_ERROR'
+ORDER BY start_time DESC;
+
+-- Failures grouped by cause, which is what you want in a weekly review
+SELECT error_code, LEFT(error_message, 60) AS error, COUNT(*) AS times
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY(RESULT_LIMIT =&gt; 1000))
+WHERE  execution_status = 'FAILED_WITH_ERROR'
+GROUP BY error_code, LEFT(error_message, 60)
+ORDER BY times DESC;</code></pre>
+      </div>
+      <p>For tasks, the matching function is <code>INFORMATION_SCHEMA.TASK_HISTORY</code>, and for loads it is <code>COPY_HISTORY</code>. A pipeline owner should look at all three regularly. The account-wide versions in <code>ACCOUNT_USAGE</code> keep a year of history, with the usual delay.</p>
+
+      <h4><em>Step 6</em>Dependencies and access history</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+CREATE OR REPLACE VIEW V_OPEN_FEED AS
+SELECT order_id, customer_id, total_price FROM ORDERS_FEED WHERE status = 'O';
+
+SELECT * FROM V_OPEN_FEED LIMIT 5;
+
+USE ROLE ACCOUNTADMIN;
+
+-- What depends on ORDERS_FEED? Rows can take a few hours to appear
+SELECT referencing_object_domain, referencing_schema, referencing_object_name
+FROM   SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
+WHERE  referenced_object_name = 'ORDERS_FEED';
+
+-- Who has read ORDERS_FEED? Also delayed, and an Enterprise feature
+SELECT ah.query_start_time, ah.user_name, obj.value:objectName::STRING AS object_read
+FROM   SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah,
+       LATERAL FLATTEN(input =&gt; ah.base_objects_accessed) obj
+WHERE  obj.value:objectName::STRING ILIKE '%ORDERS_FEED'
+ORDER BY ah.query_start_time DESC
+LIMIT 20;</code></pre>
+      </div>
+      <p>The first query is impact analysis: before you change a table, list what is built on it. The second is the audit trail, and it uses <code>LATERAL FLATTEN</code> from Module 5 because the list of objects each query touched is stored as an array. Notice that it reports the base table even when the user queried through a view, which is exactly what an investigation needs. If these views are empty, come back in a few hours.</p>
+
+      <h4><em>Step 7</em>Lineage in Snowsight</h4>
+      <ol class="lines">
+        <li>In Snowsight, open the Catalog area and find <code>ORDERS_FEED</code> in <code>COURSE_DB.M16_QUALITY</code>.</li>
+        <li>Open the Lineage tab. You should see the table with <code>V_OPEN_FEED</code> downstream of it.</li>
+        <li>Click a column to trace where it flows to, which is useful when a sensitive field must be tracked.</li>
+      </ol>
+      <p>Lineage is built from the same dependency and access information you queried in step 6, drawn as a graph. The location and the labels can change between releases, and the feature depends on your edition.</p>
+
+      <h4><em>Step 8</em>Switch everything off</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+ALTER ALERT IF EXISTS BAD_PRICE_ALERT SUSPEND;
+DROP ALERT  IF EXISTS BAD_PRICE_ALERT;
+
+ALTER TABLE ORDERS_FEED DROP DATA METRIC FUNCTION NON_POSITIVE_PRICE ON (total_price);
+ALTER TABLE ORDERS_FEED DROP DATA METRIC FUNCTION SNOWFLAKE.CORE.NULL_COUNT ON (customer_id);
+ALTER TABLE ORDERS_FEED UNSET DATA_METRIC_SCHEDULE;
+
+DROP SCHEMA IF EXISTS COURSE_DB.M16_QUALITY;
+DROP WAREHOUSE IF EXISTS M16_WH;</code></pre>
+      </div>
+      <p>If you could not run step 3, the three metric statements will report that nothing is attached. That is fine, and you can skip them.</p>
+    </section>
+
+    <section class="part" id="m16-exercise" aria-labelledby="m16-ex-t">
+      <div class="part-head">
+        <h3 id="m16-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now, I want you to try this exercise. Recreate the setup if you cleaned it up. You are the owner of <code>ORDERS_FEED</code> and want a quality gate you can trust.</p>
+      <div class="task">
+        <h4>The quality gate</h4>
+        <ol>
+          <li>Extend the check suite. Add checks for an order date in the future and for a status that is not <code>O</code>, <code>F</code> or <code>P</code>, so that you store five checks in <code>DQ_RESULTS</code> and show each as PASS or FAIL.</li>
+          <li>Write a single query that returns <code>GATE_FAILED</code> when any check has bad rows, and <code>GATE_PASSED</code> otherwise. A pipeline step would use it to stop the run.</li>
+          <li>Create an alert <code>FEED_QUIET</code> that logs to <code>ALERT_LOG</code> when nothing has been loaded into the feed for more than 10 minutes. Test it once without waiting for the schedule, then suspend it.</li>
+          <li>Write a query that lists, for the last 7 days, who read <code>ORDERS_FEED</code> and how many times, using access history.</li>
+          <li>Write a query that shows which objects depend on <code>ORDERS_FEED</code>, then write the clean-up.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="part" id="m16-solution" aria-labelledby="m16-sol-t">
+      <div class="part-head">
+        <h3 id="m16-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m16_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE M16_WH;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+-- Task 1: five checks, stored with history
+CREATE OR REPLACE TABLE DQ_RESULTS (check_name STRING, bad_rows NUMBER, checked_at TIMESTAMP_LTZ);
+
+INSERT INTO DQ_RESULTS
+SELECT 'null_customer_id',   COUNT_IF(customer_id IS NULL),            CURRENT_TIMESTAMP() FROM ORDERS_FEED
+UNION ALL
+SELECT 'duplicate_order_id', COUNT(*) - COUNT(DISTINCT order_id),      CURRENT_TIMESTAMP() FROM ORDERS_FEED
+UNION ALL
+SELECT 'non_positive_price', COUNT_IF(total_price &lt;= 0),              CURRENT_TIMESTAMP() FROM ORDERS_FEED
+UNION ALL
+SELECT 'future_order_date',  COUNT_IF(order_date &gt; CURRENT_DATE()),    CURRENT_TIMESTAMP() FROM ORDERS_FEED
+UNION ALL
+SELECT 'invalid_status',     COUNT_IF(status NOT IN ('O', 'F', 'P')),  CURRENT_TIMESTAMP() FROM ORDERS_FEED;
+
+SELECT check_name, bad_rows, IFF(bad_rows = 0, 'PASS', 'FAIL') AS result
+FROM   DQ_RESULTS
+ORDER BY check_name;
+
+-- Task 2: one word for the pipeline to read
+SELECT IFF(SUM(bad_rows) &gt; 0, 'GATE_FAILED', 'GATE_PASSED') AS gate
+FROM   DQ_RESULTS;
+
+-- Task 3: an alert for a quiet feed, tested by hand
+USE ROLE ACCOUNTADMIN;
+GRANT EXECUTE ALERT ON ACCOUNT TO ROLE SYSADMIN;
+USE ROLE SYSADMIN;
+USE WAREHOUSE M16_WH;
+USE SCHEMA COURSE_DB.M16_QUALITY;
+
+CREATE OR REPLACE ALERT FEED_QUIET
+  WAREHOUSE = M16_WH
+  SCHEDULE  = '10 MINUTE'
+  IF (EXISTS (
+        SELECT 1
+        FROM   ORDERS_FEED
+        HAVING MAX(loaded_at) &lt; DATEADD('minute', -10, CURRENT_TIMESTAMP())
+  ))
+  THEN INSERT INTO ALERT_LOG VALUES (CURRENT_TIMESTAMP(), 'FEED_QUIET', 'no load in the last 10 minutes');
+
+EXECUTE ALERT FEED_QUIET;                  -- runs the check now, without waiting for the schedule
+SELECT * FROM ALERT_LOG ORDER BY logged_at DESC;
+ALTER ALERT FEED_QUIET SUSPEND;            -- it was never resumed, so this is a safety net
+
+-- Task 4: who read the feed in the last 7 days
+USE ROLE ACCOUNTADMIN;
+SELECT ah.user_name, COUNT(*) AS reads
+FROM   SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY ah,
+       LATERAL FLATTEN(input =&gt; ah.base_objects_accessed) obj
+WHERE  ah.query_start_time &gt;= DATEADD('day', -7, CURRENT_TIMESTAMP())
+  AND  obj.value:objectName::STRING ILIKE '%M16_QUALITY.ORDERS_FEED'
+GROUP BY ah.user_name
+ORDER BY reads DESC;
+
+-- Task 5: dependencies, then clean up
+SELECT referencing_object_domain, referencing_schema, referencing_object_name
+FROM   SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
+WHERE  referenced_object_name = 'ORDERS_FEED';
+
+USE ROLE SYSADMIN;
+DROP ALERT IF EXISTS FEED_QUIET;
+DROP ALERT IF EXISTS BAD_PRICE_ALERT;
+DROP SCHEMA IF EXISTS COURSE_DB.M16_QUALITY;
+DROP WAREHOUSE IF EXISTS M16_WH;</code></pre>
+          </div>
+          <p><b>Task 1.</b> You should see failures for null customer, duplicate order and non-positive price, and passes for the other two. <b>Task 2.</b> Summing the bad rows is a simple gate. In a real pipeline you might allow a small tolerance for some checks. <b>Task 3.</b> The alert condition returns a row only when the newest load is older than ten minutes. I used <code>HAVING</code> on an aggregate so that one row comes back or none does. <code>EXECUTE ALERT</code> runs the condition and action immediately, which is how you test an alert without waiting. <b>Tasks 4 and 5.</b> Both views are delayed by up to a few hours, so run them later if they return nothing.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="part" id="m16-check" aria-labelledby="m16-check-t">
+      <div class="part-head"><h3 id="m16-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="Looking only at rows loaded since the last successful check means each problem raises the alert once, and the alert stays useful instead of repeating.">
+          <p>Why does the alert in step 4 look only at rows loaded since the last successful check?</p>
+          <div class="opts">
+            <button type="button">To make the query run faster on small tables</button>
+            <button type="button">So the same bad row does not trigger the alert again and again</button>
+            <button type="button">Because alerts cannot read older data</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="ACCESS_HISTORY records the objects each query touched, including base tables read through views, so it is the audit trail for who read what.">
+          <p>Which view tells you who read a table, even through a view built on it?</p>
+          <div class="opts">
+            <button type="button">ACCOUNT_USAGE.ACCESS_HISTORY</button>
+            <button type="button">ACCOUNT_USAGE.STORAGE_USAGE</button>
+            <button type="button">ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="A newly created alert is suspended. You must resume it before it starts running on its schedule.">
+          <p>You create an alert and nothing ever fires. What is the most likely reason?</p>
+          <div class="opts">
+            <button type="button">Alerts only run at night</button>
+            <button type="button">The warehouse is too large</button>
+            <button type="button">The alert was created suspended and has not been resumed</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Write SQL checks that count bad rows, store the results and turn them into a gate.</li>
+          <li>Explain data metric functions, and attach a custom one to a table with a schedule.</li>
+          <li>Create, test, resume and suspend an alert, and avoid repeat alerts with a time window.</li>
+          <li>Use query history, dependencies, access history and lineage to investigate an incident.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-17.html">Module 17</a>, the Capstone and SnowPro Core preparation. We build one complete project and finish with an exam-style review.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 16.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

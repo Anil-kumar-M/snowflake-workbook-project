@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-page="home" data-root="">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <section class="hero" aria-labelledby="hero-title">
+    <div>
+      <p class="eyebrow">Interactive, hands-on course</p>
+      <h1 id="hero-title">Learn Snowflake by running <span>real queries</span> with me.</h1>
+      <p class="lead">Welcome! I will be your tutor. In every module we set up the data, write the SQL together, and then you solve an exercise on your own. Everything runs on the sample data that ships with your Snowflake account, so there are no files to download.</p>
+      <div class="cta">
+        <a class="btn primary" id="hero-cta" href="modules/module-1.html">Start Module 1</a>
+        <a class="btn ghost" href="#modules">See course modules</a>
+        <button class="btn ghost" type="button" data-open-search>Search the course</button>
+      </div>
+      <ul class="facts">
+        <li><b>17</b> modules</li>
+        <li><b>5</b> parts in each</li>
+        <li><b>1</b> hands-on project</li>
+      </ul>
+      <p class="resume-line" id="resume-line" hidden></p>
+    </div>
+    <div class="code" aria-label="Example worksheet">
+      <div class="code-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>first_query.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Welcome. Let's run our first query together.
+SELECT CURRENT_REGION()  AS where_am_i,
+       CURRENT_VERSION() AS snowflake_version,
+       COUNT(*)          AS orders_in_sample
+FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;</code></pre>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="how-title">
+    <h2 id="how-title">How every module works</h2>
+    <p class="sub">Each module follows the same five parts, in this order. Once you know the rhythm, you can move fast.</p>
+    <ol class="steps">
+      <li><b>Tutor's Introduction</b><span>I explain the idea and why it matters at work.</span></li>
+      <li><b>Sample Data Setup</b><span>You paste the SQL that builds the objects and data.</span></li>
+      <li><b>Guided Walkthrough</b><span>We run the code step by step and I explain each line.</span></li>
+      <li><b>Candidate Exercise</b><span>You solve a problem on your own with the same data.</span></li>
+      <li><b>Tutor's Solution</b><span>You reveal my answer and compare it with yours.</span></li>
+    </ol>
+    <h3 class="group" style="margin-top:36px">Before we start</h3>
+    <div class="need">
+      <div><b>A Snowflake account</b><span>A free trial account is enough for the whole course.</span></div>
+      <div><b>Basic SQL</b><span>You should be comfortable with SELECT, JOIN and GROUP BY.</span></div>
+      <div><b>A browser tab</b><span>We work in Snowsight, Snowflake's web interface.</span></div>
+    </div>
+  </section>
+
+
+  <section class="block" id="modules" aria-labelledby="modules-title">
+    <h2 id="modules-title">Course modules</h2>
+    <p class="sub">Choose a module to open it in its own learning page. Your progress on each one is saved in this browser.</p>
+    <div class="need">
+      <a class="module-card" data-module="1" href="modules/module-1.html"><span class="module-icon" aria-hidden="true">❄️</span><b>Module 1: Introduction to Snowflake</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="2" href="modules/module-2.html"><span class="module-icon" aria-hidden="true">🧭</span><b>Module 2: The Snowflake UI and Getting Started</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="3" href="modules/module-3.html"><span class="module-icon" aria-hidden="true">🏭</span><b>Module 3: Virtual Warehouses</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="4" href="modules/module-4.html"><span class="module-icon" aria-hidden="true">📥</span><b>Module 4: Data Loading and Unloading</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="5" href="modules/module-5.html"><span class="module-icon" aria-hidden="true">{ }</span><b>Module 5: Working with Semi-Structured Data</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="6" href="modules/module-6.html"><span class="module-icon" aria-hidden="true">⏳</span><b>Module 6: Time Travel, Fail-safe and Zero-Copy Cloning</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="7" href="modules/module-7.html"><span class="module-icon" aria-hidden="true">🔗</span><b>Module 7: Data Sharing and Collaboration</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="8" href="modules/module-8.html"><span class="module-icon" aria-hidden="true">🛡️</span><b>Module 8: Security and Governance</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="9" href="modules/module-9.html"><span class="module-icon" aria-hidden="true">⚙️</span><b>Module 9: Advanced Engineering: Streams, Tasks and Dynamic Tables</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="10" href="modules/module-10.html"><span class="module-icon" aria-hidden="true">📊</span><b>Module 10: Micro-partitions, Clustering and Performance</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="11" href="modules/module-11.html"><span class="module-icon" aria-hidden="true">💳</span><b>Module 11: Cost Management and Monitoring</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="12" href="modules/module-12.html"><span class="module-icon" aria-hidden="true">🗃️</span><b>Module 12: Table Types and Data Lake Features</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="13" href="modules/module-13.html"><span class="module-icon" aria-hidden="true">🐍</span><b>Module 13: Snowpark, UDFs and Stored Procedures</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="14" href="modules/module-14.html"><span class="module-icon" aria-hidden="true">🧠</span><b>Module 14: Cortex AI and Machine Learning</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="15" href="modules/module-15.html"><span class="module-icon" aria-hidden="true">🔄</span><b>Module 15: Pipelines with dbt, Fivetran and Airflow</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="16" href="modules/module-16.html"><span class="module-icon" aria-hidden="true">🔔</span><b>Module 16: Data Quality, Alerts and Observability</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+      <a class="module-card" data-module="17" href="modules/module-17.html"><span class="module-icon" aria-hidden="true">🏆</span><b>Module 17: Capstone and SnowPro Core Prep</b><span class="module-status"><span class="pill not-started">Not started</span><span class="track"><i></i></span></span></a>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="project-link-title">
+    <h2 id="project-link-title">Hands-on project</h2>
+    <p class="sub"><a href="projects.html">JSON to Curated Orders Pipeline</a> — Streams, flattened JSON, a stored procedure, and a scheduled task.</p>
+  </section>
+  <footer>Snowflake Workbook. All 17 modules and 1 hands-on project are released.</footer>
+</main>
+<script src="assets/search-index.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

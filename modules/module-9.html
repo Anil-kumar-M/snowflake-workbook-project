@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 9: Advanced Engineering: Streams, Tasks and Dynamic Tables · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="9">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-9" aria-labelledby="m9-title">
+    <div class="m-head">
+      <span class="m-tag">Module 9</span>
+      <h2 id="m9-title">Advanced Engineering: Streams, Tasks and Dynamic Tables</h2>
+      <ul class="m-meta">
+        <li>About 75 minutes</li>
+        <li>Uses <code>ORDERS</code> and <code>CUSTOMER</code> from <code>TPCH_SF1</code></li>
+        <li>Tasks and dynamic tables keep running until you suspend them</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m9-intro">1 Introduction</a></li>
+        <li><a href="#m9-setup">2 Data setup</a></li>
+        <li><a href="#m9-walk">3 Walkthrough</a></li>
+        <li><a href="#m9-exercise">4 Exercise</a></li>
+        <li><a href="#m9-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m9-intro" aria-labelledby="m9-intro-t">
+      <div class="part-head">
+        <h3 id="m9-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 9, the last module of the core path. You can now load data, protect it and share it. This module is about keeping it moving, so that new data flows through your tables without anyone rebuilding them by hand.</p>
+      <p class="say">The naive way to refresh a report table is to throw it away and rebuild it from scratch every night. That works until the source holds a billion rows and only a few thousand changed today. Snowflake gives you three building blocks for doing only the work that is needed.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Object</th><th>What it does</th><th>Think of it as</th></tr></thead>
+          <tbody>
+            <tr><td>Stream</td><td>Records what changed in a table since you last read it: new rows, updated rows and deleted rows.</td><td>A bookmark with a list of changes</td></tr>
+            <tr><td>Task</td><td>Runs a SQL statement on a schedule, or when a condition is true, and can be chained into a graph.</td><td>A scheduler inside Snowflake</td></tr>
+            <tr><td>Dynamic table</td><td>A table defined by a query that Snowflake keeps up to date within a lag you choose.</td><td>A pipeline you declare instead of build</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>What a stream shows you</h4>
+      <p class="say">A stream does not hold a copy of your data. It holds a position in the table's history, and it shows you the difference between that position and now. Every row it returns has extra columns that say what happened. Tap each event and see how it appears.</p>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Table events">
+          <button type="button" class="lchip echip" data-n="0" aria-pressed="true"><b>A new row arrives</b><span>An INSERT</span></button>
+          <button type="button" class="lchip echip" data-n="1" aria-pressed="false"><b>A row is updated</b><span>An UPDATE</span></button>
+          <button type="button" class="lchip echip" data-n="2" aria-pressed="false"><b>A row is deleted</b><span>A DELETE</span></button>
+          <button type="button" class="lchip echip" data-n="3" aria-pressed="false"><b>Inserted, then updated</b><span>Both before you read</span></button>
+          <button type="button" class="lchip echip" data-n="4" aria-pressed="false"><b>Inserted, then deleted</b><span>Both before you read</span></button>
+        </div>
+        <div class="detail" id="event-detail" aria-live="polite"></div>
+      </div>
+
+      <p class="say">The stream reports the net change. A row that came and went between two reads leaves no trace, which is what you want from a change feed. Reading the stream in a plain <code>SELECT</code> does not move the bookmark. The bookmark moves only when you use the stream inside a statement that changes data, such as <code>INSERT</code> or <code>MERGE</code>, and that statement commits. That is why a failed pipeline step can simply be run again.</p>
+
+      <h4>Dynamic tables: say what you want</h4>
+      <p class="say">Streams and tasks make you write the plumbing: read the changes, merge them, schedule the job. A dynamic table lets you write only the query. You add a target lag, such as one minute, and Snowflake works out when and how to refresh. When it can, it refreshes incrementally and processes only the changes. You can chain dynamic tables, and Snowflake keeps the whole chain consistent.</p>
+      <p class="say">Which one should you reach for? Pick a situation and I will tell you what I would use.</p>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Situations">
+          <button type="button" class="lchip tchip" data-n="0" aria-pressed="true"><b>A summary within 5 minutes</b><span>Revenue by region, kept fresh</span></button>
+          <button type="button" class="lchip tchip" data-n="1" aria-pressed="false"><b>Apply changes to a table</b><span>Including deletes, with custom rules</span></button>
+          <button type="button" class="lchip tchip" data-n="2" aria-pressed="false"><b>React to new rows</b><span>Call a procedure or send an alert</span></button>
+          <button type="button" class="lchip tchip" data-n="3" aria-pressed="false"><b>Layers: raw, clean, report</b><span>Four steps in a chain</span></button>
+          <button type="button" class="lchip tchip" data-n="4" aria-pressed="false"><b>A job at 2 a.m. every night</b><span>Fixed time, any SQL</span></button>
+        </div>
+        <div class="detail" id="tool-detail" aria-live="polite"></div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Incremental work is cheaper.</b> Processing only what changed uses a fraction of the compute of a full rebuild, and the savings grow with the size of the table.</li>
+        <li><b>Data engineers live here.</b> Change data capture, slowly changing dimensions and layered pipelines are everyday work, and these three objects are Snowflake's native answer.</li>
+        <li><b>It reduces moving parts.</b> A small pipeline can run entirely inside Snowflake, with no external scheduler. For large estates you will still use an orchestrator and a transformation tool alongside it, and we meet those in Module 15.</li>
+        <li><b>Unattended jobs need guardrails.</b> A running task spends credits whether or not you are watching. A good engineer sets conditions, checks history and suspends things that are no longer needed.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"What is a stream and how do streams, tasks and dynamic tables differ?" Here is my answer: "A stream is a change-tracking object on a table. It exposes inserts, updates and deletes since the last time it was consumed, through metadata columns such as METADATA$ACTION and METADATA$ISUPDATE, and its offset advances when a DML statement that reads it commits. A task runs SQL on a schedule or when a condition such as SYSTEM$STREAM_HAS_DATA is true, so streams and tasks together give me an imperative, event-driven pipeline with full control. A dynamic table is declarative. I write the query and a target lag, and Snowflake maintains the result, incrementally where it can. I use dynamic tables for straightforward transformations and layered pipelines, and streams with tasks when I need custom merge logic or side effects."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m9-setup" aria-labelledby="m9-setup-t">
+      <div class="part-head">
+        <h3 id="m9-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We are going to build a small pipeline. Orders land in a raw table, and a clean copy is kept in step with it. Then we put a summary on top. Let's create the raw table with 1,000 orders and an identical clean table.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m9_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M9_PIPELINES;
+USE SCHEMA COURSE_DB.M9_PIPELINES;
+
+-- The raw table, where the source system writes: the first 1,000 orders
+CREATE OR REPLACE TABLE ORDERS_LANDING AS
+SELECT o_orderkey, o_custkey, o_orderstatus, o_totalprice, o_orderdate, o_orderpriority
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+ORDER BY o_orderkey
+LIMIT 1000;
+
+-- The clean table, which starts as an exact copy
+CREATE OR REPLACE TABLE ORDERS_CURRENT AS
+SELECT * FROM ORDERS_LANDING;
+
+-- Running a task needs a privilege that no role has by default. ACCOUNTADMIN grants it once
+USE ROLE ACCOUNTADMIN;
+GRANT EXECUTE TASK ON ACCOUNT TO ROLE SYSADMIN;
+USE ROLE SYSADMIN;
+
+SELECT (SELECT COUNT(*) FROM ORDERS_LANDING) AS landing_rows,
+       (SELECT COUNT(*) FROM ORDERS_CURRENT) AS current_rows;     -- 1000 and 1000</code></pre>
+      </div>
+      <p class="say">We create the stream in the walkthrough, and the order matters. A stream only sees changes made after it was created. Both tables hold the same 1,000 rows right now, which is exactly the starting point a real pipeline has after its first load.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m9-walk" aria-labelledby="m9-walk-t">
+      <div class="part-head">
+        <h3 id="m9-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">Run the steps in order. Keep the numbers in front of you, because we check them against what we expect.</p>
+
+      <h4><em>Step 1</em>Create a stream and see it empty</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M9_PIPELINES;
+
+-- A standard stream tracks inserts, updates and deletes on the table
+CREATE OR REPLACE STREAM ORDERS_STREAM ON TABLE ORDERS_LANDING;
+
+SHOW STREAMS;
+
+SELECT * FROM ORDERS_STREAM;                          -- no rows yet
+SELECT SYSTEM$STREAM_HAS_DATA('ORDERS_STREAM');       -- FALSE</code></pre>
+      </div>
+      <p>There are no rows because nothing has changed since the stream was created, even though the table holds 1,000 rows. A stream shows differences, not contents. When you want a stream that only cares about new rows, such as a log table, you can add <code>APPEND_ONLY = TRUE</code>, which is cheaper to maintain.</p>
+
+      <h4><em>Step 2</em>Change the source</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- 500 new orders arrive
+INSERT INTO ORDERS_LANDING
+SELECT o_orderkey, o_custkey, o_orderstatus, o_totalprice, o_orderdate, o_orderpriority
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+WHERE  o_orderkey &gt; (SELECT MAX(o_orderkey) FROM ORDERS_LANDING)
+ORDER BY o_orderkey
+LIMIT 500;
+
+-- 3 existing orders change price
+UPDATE ORDERS_LANDING
+SET    o_totalprice = o_totalprice + 1000
+WHERE  o_orderkey IN (SELECT o_orderkey FROM ORDERS_LANDING ORDER BY o_orderkey LIMIT 3);
+
+-- 2 other existing orders are removed
+DELETE FROM ORDERS_LANDING
+WHERE  o_orderkey IN (SELECT o_orderkey FROM ORDERS_LANDING ORDER BY o_orderkey LIMIT 2 OFFSET 3);
+
+SELECT COUNT(*) AS landing_rows FROM ORDERS_LANDING;       -- 1000 + 500 - 2 = 1498
+SELECT COUNT(*) AS current_rows FROM ORDERS_CURRENT;       -- still 1000</code></pre>
+      </div>
+      <p>The clean table has not changed, because nothing told it to. That gap is what the rest of the module closes.</p>
+
+      <h4><em>Step 3</em>Read the stream without consuming it</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT METADATA$ACTION   AS action,
+       METADATA$ISUPDATE AS is_update,
+       COUNT(*)          AS row_count
+FROM   ORDERS_STREAM
+GROUP BY 1, 2
+ORDER BY 1, 2;
+
+-- Look at the actual rows for one updated order
+SELECT METADATA$ACTION, METADATA$ISUPDATE, o_orderkey, o_totalprice
+FROM   ORDERS_STREAM
+WHERE  METADATA$ISUPDATE
+ORDER BY o_orderkey, METADATA$ACTION
+LIMIT 6;</code></pre>
+      </div>
+      <p>You should see four groups: 500 rows of <code>INSERT</code> with no update flag, which are the new orders, 3 rows of <code>INSERT</code> and 3 rows of <code>DELETE</code> that are both marked as updates, and 2 rows of <code>DELETE</code> with no update flag, which are the real deletions. An update is shown as the old row being deleted and the new row being inserted, with the flag set so that you can tell it apart from a true delete. Run both queries again and the numbers do not change. Reading does not consume.</p>
+
+      <h4><em>Step 4</em>Apply the changes with MERGE</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">MERGE INTO ORDERS_CURRENT AS t
+USING (
+  -- Drop the "old version" half of each update, because the INSERT half carries the new values
+  SELECT *
+  FROM   ORDERS_STREAM
+  WHERE  NOT (METADATA$ACTION = 'DELETE' AND METADATA$ISUPDATE)
+) AS s
+ON t.o_orderkey = s.o_orderkey
+WHEN MATCHED AND s.METADATA$ACTION = 'DELETE' THEN
+  DELETE                                                  -- a real deletion
+WHEN MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  UPDATE SET t.o_custkey       = s.o_custkey,
+             t.o_orderstatus   = s.o_orderstatus,
+             t.o_totalprice    = s.o_totalprice,
+             t.o_orderdate     = s.o_orderdate,
+             t.o_orderpriority = s.o_orderpriority        -- an update to an existing order
+WHEN NOT MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  INSERT (o_orderkey, o_custkey, o_orderstatus, o_totalprice, o_orderdate, o_orderpriority)
+  VALUES (s.o_orderkey, s.o_custkey, s.o_orderstatus, s.o_totalprice, s.o_orderdate, s.o_orderpriority);
+
+-- The bookmark moved, so the stream is empty again
+SELECT SYSTEM$STREAM_HAS_DATA('ORDERS_STREAM');           -- FALSE
+SELECT COUNT(*) AS current_rows FROM ORDERS_CURRENT;      -- 1498
+
+-- Prove the two tables now agree, in both directions
+SELECT COUNT(*) AS only_in_landing
+FROM (SELECT * FROM ORDERS_LANDING MINUS SELECT * FROM ORDERS_CURRENT);     -- 0
+SELECT COUNT(*) AS only_in_current
+FROM (SELECT * FROM ORDERS_CURRENT MINUS SELECT * FROM ORDERS_LANDING);     -- 0</code></pre>
+      </div>
+      <p>Read the three <code>WHEN</code> branches slowly, because this is the pattern you will use again and again. A row that matches and is marked as a delete is removed. A row that matches and is marked as an insert is an update. A row that does not match and is an insert is new. The filter at the top is what keeps each update from being counted twice. And I always finish with the two <code>MINUS</code> checks. If both return zero, the pipeline is right.</p>
+
+      <h4><em>Step 5</em>Automate it with a task</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- The task: look every minute, and only run when the stream has something to say
+CREATE OR REPLACE TASK T_MERGE_ORDERS
+  WAREHOUSE = LEARN_WH
+  SCHEDULE  = '1 MINUTE'
+  WHEN SYSTEM$STREAM_HAS_DATA('ORDERS_STREAM')
+AS
+MERGE INTO ORDERS_CURRENT AS t
+USING (
+  SELECT * FROM ORDERS_STREAM
+  WHERE  NOT (METADATA$ACTION = 'DELETE' AND METADATA$ISUPDATE)
+) AS s
+ON t.o_orderkey = s.o_orderkey
+WHEN MATCHED AND s.METADATA$ACTION = 'DELETE' THEN DELETE
+WHEN MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  UPDATE SET t.o_custkey = s.o_custkey, t.o_orderstatus = s.o_orderstatus,
+             t.o_totalprice = s.o_totalprice, t.o_orderdate = s.o_orderdate,
+             t.o_orderpriority = s.o_orderpriority
+WHEN NOT MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  INSERT (o_orderkey, o_custkey, o_orderstatus, o_totalprice, o_orderdate, o_orderpriority)
+  VALUES (s.o_orderkey, s.o_custkey, s.o_orderstatus, s.o_totalprice, s.o_orderdate, s.o_orderpriority);
+
+-- A new task is created suspended. Nothing happens until you resume it
+SHOW TASKS LIKE 'T_MERGE_ORDERS';
+ALTER TASK T_MERGE_ORDERS RESUME;
+
+-- Give it something to do: 100 more orders arrive
+INSERT INTO ORDERS_LANDING
+SELECT o_orderkey, o_custkey, o_orderstatus, o_totalprice, o_orderdate, o_orderpriority
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+WHERE  o_orderkey &gt; (SELECT MAX(o_orderkey) FROM ORDERS_LANDING)
+ORDER BY o_orderkey
+LIMIT 100;
+
+-- Do not want to wait for the schedule? Run it now
+EXECUTE TASK T_MERGE_ORDERS;
+
+-- Wait a minute or two, then look at the history
+SELECT name, state, scheduled_time, completed_time, error_message
+FROM   TABLE(INFORMATION_SCHEMA.TASK_HISTORY(
+         TASK_NAME =&gt; 'T_MERGE_ORDERS', RESULT_LIMIT =&gt; 10))
+ORDER BY scheduled_time DESC;
+
+SELECT COUNT(*) AS landing_rows FROM ORDERS_LANDING;      -- 1598
+SELECT COUNT(*) AS current_rows FROM ORDERS_CURRENT;      -- 1598 once the task has run</code></pre>
+      </div>
+      <p>The history shows runs with the state <code>SUCCEEDED</code>, and many runs with the state <code>SKIPPED</code>. A skipped run means the <code>WHEN</code> condition was false, so the stream had nothing new and the task did not use your warehouse at all. That condition is the reason a task can check every minute without costing you every minute. A task without it would wake the warehouse on each tick, whether or not there was work.</p>
+      <div class="note warm">
+        <b class="lbl">Stop the meter</b>
+        <p>A resumed task keeps running after you close this page. We suspend it in step 8, so do not skip that step, and do not leave it for later.</p>
+      </div>
+
+      <h4><em>Step 6</em>Schedules, task graphs and serverless tasks (read only)</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql (read only)</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A fixed time instead of an interval: every day at 02:00 UTC
+CREATE TASK T_NIGHTLY
+  WAREHOUSE = LEARN_WH
+  SCHEDULE  = 'USING CRON 0 2 * * * UTC'
+AS
+  CALL REBUILD_REPORTS();
+
+-- A graph: this task runs only after its parent succeeds
+CREATE TASK T_PUBLISH_SUMMARY
+  WAREHOUSE = LEARN_WH
+  AFTER T_MERGE_ORDERS
+AS
+  INSERT INTO ORDER_AUDIT SELECT CURRENT_TIMESTAMP(), COUNT(*) FROM ORDERS_CURRENT;
+
+-- Serverless: leave out the warehouse and Snowflake chooses and bills the compute
+CREATE TASK T_SERVERLESS
+  USER_TASK_MANAGED_INITIAL_WAREHOUSE_SIZE = 'XSMALL'
+  SCHEDULE = '5 MINUTE'
+AS
+  SELECT 1;</code></pre>
+      </div>
+      <p>Only the first task in a graph, the root, has a schedule. Its children use <code>AFTER</code>, so you get a chain: load, then transform, then publish. You must suspend the root before you change the graph, and then resume it. Serverless tasks suit small, frequent jobs, because you do not size or pay for an idle warehouse.</p>
+
+      <h4><em>Step 7</em>The declarative way: a dynamic table</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Just the query, plus how stale it may become
+CREATE OR REPLACE DYNAMIC TABLE DT_REVENUE_BY_PRIORITY
+  TARGET_LAG = '1 minute'
+  WAREHOUSE  = LEARN_WH
+AS
+SELECT o_orderpriority,
+       COUNT(*)          AS orders,
+       SUM(o_totalprice) AS revenue
+FROM   ORDERS_CURRENT
+GROUP BY o_orderpriority;
+
+SELECT * FROM DT_REVENUE_BY_PRIORITY ORDER BY o_orderpriority;
+
+-- What did Snowflake decide about refreshing?
+SHOW DYNAMIC TABLES;
+
+-- Change the data upstream, then ask for a refresh straight away
+UPDATE ORDERS_CURRENT SET o_totalprice = o_totalprice + 100000 WHERE o_orderpriority = '1-URGENT';
+
+ALTER DYNAMIC TABLE DT_REVENUE_BY_PRIORITY REFRESH;
+
+SELECT * FROM DT_REVENUE_BY_PRIORITY ORDER BY o_orderpriority;    -- 1-URGENT revenue jumped
+
+-- See how each refresh was done: look at the refresh action column
+SELECT *
+FROM   TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY(
+         NAME =&gt; 'COURSE_DB.M9_PIPELINES.DT_REVENUE_BY_PRIORITY'))
+LIMIT 10;</code></pre>
+      </div>
+      <p>That is the whole pipeline step. I wrote no stream, no task and no merge. Snowflake watches <code>ORDERS_CURRENT</code>, and refreshes the summary at least as often as the lag allows. In the refresh history, an action of <code>INCREMENTAL</code> means it processed only the changes, <code>FULL</code> means it rebuilt the result, and <code>NO_DATA</code> means it checked and found nothing to do. The lag is a promise about freshness, and it is also your cost dial. A shorter lag means more refreshes. Also remember that the table you read is itself part of a chain now: raw table, then stream and task, then clean table, then dynamic table.</p>
+      <p>When one dynamic table feeds another, give the upstream ones <code>TARGET_LAG = DOWNSTREAM</code>. That means "refresh only as often as whoever depends on me needs". You then set a real lag just on the final table, and the whole chain follows it.</p>
+
+      <h4><em>Step 8</em>Stop the meter</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">ALTER TASK T_MERGE_ORDERS SUSPEND;
+ALTER DYNAMIC TABLE DT_REVENUE_BY_PRIORITY SUSPEND;
+
+-- Confirm both are stopped
+SHOW TASKS IN SCHEMA COURSE_DB.M9_PIPELINES;              -- state: suspended
+SHOW DYNAMIC TABLES IN SCHEMA COURSE_DB.M9_PIPELINES;     -- scheduling state: suspended</code></pre>
+      </div>
+      <p>Make this a habit. Anything that runs on its own is something you have to turn off on your own. In real projects I add a resource monitor as a second line of defense, which we cover in Module 11.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m9-exercise" aria-labelledby="m9-ex-t">
+      <div class="part-head">
+        <h3 id="m9-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now build a pipeline of your own, from start to finish, for customers. Use <code>COURSE_DB.M9_PIPELINES</code>.</p>
+      <div class="task">
+        <h4>Keep a customer table in step</h4>
+        <ol>
+          <li>Create <code>CUSTOMERS_LANDING</code> with the columns <code>c_custkey</code>, <code>c_name</code>, <code>c_mktsegment</code> and <code>c_acctbal</code> for customers 1 to 500 from <code>SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER</code>. Create <code>CUSTOMERS_CLEAN</code> as a copy of it, and a stream <code>CUSTOMERS_STREAM</code> on the landing table.</li>
+          <li>Apply these changes to the landing table: insert customers 501 to 600, set the segment of customers 1 to 10 to <code>VIP</code>, and delete customers 11 to 15. Then write one query that shows the stream grouped by action and update flag, and say what you expect it to show.</li>
+          <li>Write the <code>MERGE</code> that applies the stream to <code>CUSTOMERS_CLEAN</code>. Run it, then show that the stream is empty and that the clean table has the right number of rows.</li>
+          <li>Create a dynamic table <code>DT_SEGMENT_COUNTS</code> over the clean table that counts customers per segment, with a target lag of 1 minute. Add customers 601 to 650, apply them with your merge, refresh the dynamic table and show the new counts.</li>
+          <li>Create a task <code>T_MERGE_CUSTOMERS</code> that runs your merge every minute, only when the stream has data. Do not resume it. Show how to prove that it is suspended.</li>
+          <li>Write the statements that stop and remove everything you created in this exercise.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m9-solution" aria-labelledby="m9-sol-t">
+      <div class="part-head">
+        <h3 id="m9-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">When your clean table matches your landing table, open my answer.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m9_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M9_PIPELINES;
+
+-- Task 1: tables and stream
+CREATE OR REPLACE TABLE CUSTOMERS_LANDING AS
+SELECT c_custkey, c_name, c_mktsegment, c_acctbal
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER
+WHERE  c_custkey &lt;= 500;
+
+CREATE OR REPLACE TABLE CUSTOMERS_CLEAN AS
+SELECT * FROM CUSTOMERS_LANDING;
+
+CREATE OR REPLACE STREAM CUSTOMERS_STREAM ON TABLE CUSTOMERS_LANDING;
+
+-- Task 2: change the landing table, then inspect the stream
+INSERT INTO CUSTOMERS_LANDING
+SELECT c_custkey, c_name, c_mktsegment, c_acctbal
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER
+WHERE  c_custkey BETWEEN 501 AND 600;
+
+UPDATE CUSTOMERS_LANDING SET c_mktsegment = 'VIP' WHERE c_custkey BETWEEN 1 AND 10;
+DELETE FROM CUSTOMERS_LANDING WHERE c_custkey BETWEEN 11 AND 15;
+
+SELECT METADATA$ACTION AS action, METADATA$ISUPDATE AS is_update, COUNT(*) AS row_count
+FROM   CUSTOMERS_STREAM
+GROUP BY 1, 2
+ORDER BY 1, 2;
+-- Expected: DELETE false 5, DELETE true 10, INSERT false 100, INSERT true 10
+
+-- Task 3: the merge, then the checks
+MERGE INTO CUSTOMERS_CLEAN AS t
+USING (
+  SELECT * FROM CUSTOMERS_STREAM
+  WHERE  NOT (METADATA$ACTION = 'DELETE' AND METADATA$ISUPDATE)
+) AS s
+ON t.c_custkey = s.c_custkey
+WHEN MATCHED AND s.METADATA$ACTION = 'DELETE' THEN DELETE
+WHEN MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  UPDATE SET t.c_name = s.c_name, t.c_mktsegment = s.c_mktsegment, t.c_acctbal = s.c_acctbal
+WHEN NOT MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  INSERT (c_custkey, c_name, c_mktsegment, c_acctbal)
+  VALUES (s.c_custkey, s.c_name, s.c_mktsegment, s.c_acctbal);
+
+SELECT SYSTEM$STREAM_HAS_DATA('CUSTOMERS_STREAM');        -- FALSE
+SELECT COUNT(*) AS clean_rows FROM CUSTOMERS_CLEAN;       -- 500 + 100 - 5 = 595
+
+-- Task 4: a dynamic table, then new data flowing through
+CREATE OR REPLACE DYNAMIC TABLE DT_SEGMENT_COUNTS
+  TARGET_LAG = '1 minute'
+  WAREHOUSE  = LEARN_WH
+AS
+SELECT c_mktsegment, COUNT(*) AS customers
+FROM   CUSTOMERS_CLEAN
+GROUP BY c_mktsegment;
+
+SELECT * FROM DT_SEGMENT_COUNTS ORDER BY c_mktsegment;
+
+INSERT INTO CUSTOMERS_LANDING
+SELECT c_custkey, c_name, c_mktsegment, c_acctbal
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER
+WHERE  c_custkey BETWEEN 601 AND 650;
+
+-- Run the same MERGE as in Task 3 again here, then:
+ALTER DYNAMIC TABLE DT_SEGMENT_COUNTS REFRESH;
+SELECT * FROM DT_SEGMENT_COUNTS ORDER BY c_mktsegment;   -- 50 more customers in total
+
+-- Task 5: a task that is created but not resumed
+CREATE OR REPLACE TASK T_MERGE_CUSTOMERS
+  WAREHOUSE = LEARN_WH
+  SCHEDULE  = '1 MINUTE'
+  WHEN SYSTEM$STREAM_HAS_DATA('CUSTOMERS_STREAM')
+AS
+MERGE INTO CUSTOMERS_CLEAN AS t
+USING (
+  SELECT * FROM CUSTOMERS_STREAM
+  WHERE  NOT (METADATA$ACTION = 'DELETE' AND METADATA$ISUPDATE)
+) AS s
+ON t.c_custkey = s.c_custkey
+WHEN MATCHED AND s.METADATA$ACTION = 'DELETE' THEN DELETE
+WHEN MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  UPDATE SET t.c_name = s.c_name, t.c_mktsegment = s.c_mktsegment, t.c_acctbal = s.c_acctbal
+WHEN NOT MATCHED AND s.METADATA$ACTION = 'INSERT' THEN
+  INSERT (c_custkey, c_name, c_mktsegment, c_acctbal)
+  VALUES (s.c_custkey, s.c_name, s.c_mktsegment, s.c_acctbal);
+
+SHOW TASKS LIKE 'T_MERGE_CUSTOMERS';                      -- the state column says suspended
+
+-- Task 6: stop and remove everything from the exercise
+ALTER TASK IF EXISTS T_MERGE_CUSTOMERS SUSPEND;
+ALTER DYNAMIC TABLE DT_SEGMENT_COUNTS SUSPEND;
+DROP TASK IF EXISTS T_MERGE_CUSTOMERS;
+DROP DYNAMIC TABLE IF EXISTS DT_SEGMENT_COUNTS;
+DROP STREAM IF EXISTS CUSTOMERS_STREAM;
+DROP TABLE IF EXISTS CUSTOMERS_CLEAN;
+DROP TABLE IF EXISTS CUSTOMERS_LANDING;</code></pre>
+          </div>
+          <p><b>Task 2.</b> You should see 5 true deletions, 100 plain inserts, and 10 rows each of insert and delete flagged as updates. The segment change to <code>VIP</code> is a real change for every one of the ten customers, so each shows up as a pair.</p>
+          <p><b>Task 3.</b> The final count is 595. The stream is now empty, because the merge committed. If you ran the merge twice by mistake, the second run does nothing, since the bookmark has already moved.</p>
+          <p><b>Task 5.</b> Creating a task never starts it. The <code>state</code> column of <code>SHOW TASKS</code> is the quickest way to see what is running. I check it after every deployment.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m9-check" aria-labelledby="m9-check-t">
+      <div class="part-head"><h3 id="m9-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="2" data-why="A plain SELECT only reads the stream. The bookmark moves when the stream is used in a DML statement such as INSERT or MERGE that commits, which also means a failed step can safely be run again.">
+          <p>When does a stream's bookmark move forward?</p>
+          <div class="opts">
+            <button type="button">Every time you run SELECT on it</button>
+            <button type="button">Once a day, automatically</button>
+            <button type="button">When a DML statement that reads it commits</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="An update appears as two rows: a DELETE of the old values and an INSERT of the new values, and both are flagged METADATA$ISUPDATE = TRUE.">
+          <p>How does an UPDATE to one row appear in a standard stream?</p>
+          <div class="opts">
+            <button type="button">As a single UPDATE row</button>
+            <button type="button">As a DELETE and an INSERT, both flagged as updates</button>
+            <button type="button">It does not appear</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="With a WHEN condition, the task is skipped when the stream is empty, so the warehouse is not used. A task with no condition runs, and uses compute, on every tick.">
+          <p>Why add <code>WHEN SYSTEM$STREAM_HAS_DATA(...)</code> to a task?</p>
+          <div class="opts">
+            <button type="button">So it skips runs when there is nothing to process and does not use the warehouse</button>
+            <button type="button">So it runs faster</button>
+            <button type="button">Because tasks cannot run without it</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain what a stream records, and read its metadata columns.</li>
+          <li>Apply changes to a table with a <code>MERGE</code> that handles inserts, updates and deletes.</li>
+          <li>Schedule work with a task, add a condition, read its history and suspend it.</li>
+          <li>Build a dynamic table, choose a target lag and read its refresh history.</li>
+          <li>Choose between streams with tasks and dynamic tables for a given problem.</li>
+        </ul>
+        <p style="margin:0">That finishes the core path of nine modules. Next is <a href="module-10.html">Module 10</a>, Micro-partitions, Clustering and Performance, the first of the topics I added. We look inside storage to see why some queries are fast, and how to make the slow ones faster.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 9.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

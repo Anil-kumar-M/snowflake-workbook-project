@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 2: The Snowflake UI and Getting Started · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="2">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-2" aria-labelledby="m2-title">
+    <div class="m-head">
+      <span class="m-tag">Module 2</span>
+      <h2 id="m2-title">The Snowflake UI and Getting Started</h2>
+      <ul class="m-meta">
+        <li>About 40 minutes</li>
+        <li>Uses the <code>SUPPLIER</code>, <code>NATION</code> and <code>REGION</code> sample tables</li>
+        <li>Builds on the <code>LEARN_WH</code> warehouse from Module 1</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m2-intro">1 Introduction</a></li>
+        <li><a href="#m2-setup">2 Data setup</a></li>
+        <li><a href="#m2-walk">3 Walkthrough</a></li>
+        <li><a href="#m2-exercise">4 Exercise</a></li>
+        <li><a href="#m2-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m2-intro" aria-labelledby="m2-intro-t">
+      <div class="part-head">
+        <h3 id="m2-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome back. In Module 1 you ran a script in a worksheet and I skipped the tour. Let's fix that now, because you will spend most of your working day in this interface.</p>
+      <p class="say">Snowsight is Snowflake's web interface. You write SQL in it, browse data, watch query history and, if you have the rights, administer the account. Tap each area below to see what lives there.</p>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Snowsight areas">
+          <button type="button" class="navchip" data-n="0" aria-pressed="true"><b>Projects</b><span>Worksheets and notebooks</span></button>
+          <button type="button" class="navchip" data-n="1" aria-pressed="false"><b>Data</b><span>Databases and Marketplace</span></button>
+          <button type="button" class="navchip" data-n="2" aria-pressed="false"><b>Monitoring</b><span>Query history and loads</span></button>
+          <button type="button" class="navchip" data-n="3" aria-pressed="false"><b>Admin</b><span>Warehouses, cost, users</span></button>
+          <button type="button" class="navchip" data-n="4" aria-pressed="false"><b>Account menu</b><span>Role, account, profile</span></button>
+        </div>
+        <div class="detail" id="nav-detail" aria-live="polite"></div>
+      </div>
+      <p class="sub" style="margin-bottom:8px">Snowflake renames and moves menu items from time to time. Look for the idea behind each label, and you will find it even when the wording changes.</p>
+
+      <h4>The role you have on is part of the interface</h4>
+      <p class="say">Here is the thing that trips up almost every beginner. Everything you see and do in Snowsight depends on your active role. Switch roles and the databases in the sidebar change, because Snowflake only shows what that role may use. Snowflake ships with a few system roles, and it helps to know them by name.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Role</th><th>What it is for</th></tr></thead>
+          <tbody>
+            <tr><td><code>ACCOUNTADMIN</code></td><td>The top role. It includes <code>SYSADMIN</code> and <code>SECURITYADMIN</code>. Keep it for account-level work and billing.</td></tr>
+            <tr><td><code>SECURITYADMIN</code></td><td>Manages grants across the account. It includes <code>USERADMIN</code>.</td></tr>
+            <tr><td><code>USERADMIN</code></td><td>Creates and manages users and roles.</td></tr>
+            <tr><td><code>SYSADMIN</code></td><td>Creates and owns warehouses, databases and other objects. Your everyday building role.</td></tr>
+            <tr><td><code>ORGADMIN</code></td><td>Manages the organization, including creating and viewing accounts. Separate from <code>ACCOUNTADMIN</code>.</td></tr>
+            <tr><td><code>PUBLIC</code></td><td>Given to every user automatically. Anything granted to <code>PUBLIC</code> is visible to everyone.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Most "insufficient privileges" errors are context errors.</b> The query was fine. The role, warehouse or schema was not what you thought it was.</li>
+        <li><b>Working as ACCOUNTADMIN all day is a bad habit.</b> It is the highest-risk role, and auditors notice when it is used for ordinary queries.</li>
+        <li><b>A worksheet is code.</b> Put your <code>USE</code> statements at the top so anyone can rerun it and get the same behavior, including later when we schedule it.</li>
+        <li><b>Query history is your black box recorder.</b> When something is slow or expensive, history tells you who ran what, where and for how long.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"Which system roles does Snowflake provide, and who should use ACCOUNTADMIN?" Here is my answer: "ACCOUNTADMIN sits at the top and includes SYSADMIN and SECURITYADMIN. SYSADMIN owns objects like databases and warehouses, SECURITYADMIN manages grants, USERADMIN manages users and roles, and PUBLIC goes to everyone. I keep ACCOUNTADMIN for a small number of people and use it only for account-level tasks, and I make custom roles roll up to SYSADMIN."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m2-setup" aria-labelledby="m2-setup-t">
+      <div class="part-head">
+        <h3 id="m2-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We need something to browse, so let's build a small supplier and geography dataset from the sample data. Open a new worksheet and paste this in.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m2_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Context first: these lines make the worksheet repeatable
+USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+-- A schema for this module, with a comment so teammates know what it is
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M2_WORKSPACE COMMENT = 'Module 2 practice objects';
+USE SCHEMA COURSE_DB.M2_WORKSPACE;
+
+-- 25 nations, each with its region name
+CREATE OR REPLACE TABLE NATIONS AS
+SELECT n.n_nationkey,
+       n.n_name AS nation,
+       r.r_name AS region
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.NATION AS n
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.REGION AS r
+  ON   n.n_regionkey = r.r_regionkey;
+
+-- 10,000 suppliers
+CREATE OR REPLACE TABLE SUPPLIERS AS
+SELECT s_suppkey, s_name, s_nationkey, s_acctbal
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.SUPPLIER;
+
+-- A view that joins them, so analysts never have to write the join
+CREATE OR REPLACE VIEW V_SUPPLIERS_BY_REGION AS
+SELECT s.s_suppkey, s.s_name, s.s_acctbal, n.nation, n.region
+FROM   SUPPLIERS AS s
+JOIN   NATIONS   AS n
+  ON   s.s_nationkey = n.n_nationkey;
+
+-- Check the results
+SELECT COUNT(*) AS suppliers FROM SUPPLIERS;  -- expect 10,000
+SELECT COUNT(*) AS nations   FROM NATIONS;    -- expect 25</code></pre>
+      </div>
+
+      <div class="note">
+        <b class="lbl">Skipped Module 1?</b>
+        <p>Run this once first so the warehouse and database exist, then run the script above.</p>
+      </div>
+      <div class="code">
+        <div class="code-bar"><span>catch_up.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+CREATE WAREHOUSE IF NOT EXISTS LEARN_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+CREATE DATABASE IF NOT EXISTS COURSE_DB;</code></pre>
+      </div>
+
+      <h4>Make your sign-in land in the right place</h4>
+      <p class="say">One more bit of setup, and it saves you clicks every day. You can tell Snowflake which role and warehouse to use whenever you sign in. First find your user name, then put it into the second statement.</p>
+      <div class="code">
+        <div class="code-bar"><span>set_defaults.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Which user am I?
+SELECT CURRENT_USER();
+
+-- Replace YOUR_USER_NAME with the value returned above
+ALTER USER YOUR_USER_NAME SET
+  DEFAULT_ROLE      = 'SYSADMIN'
+  DEFAULT_WAREHOUSE = 'LEARN_WH';</code></pre>
+      </div>
+      <p class="say">If Snowflake refuses the change, skip it. It is a convenience, and nothing later depends on it. The new defaults apply the next time you sign in.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m2-walk" aria-labelledby="m2-walk-t">
+      <div class="part-head">
+        <h3 id="m2-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">We start with clicks, then move to SQL. Keep Snowsight open next to this page.</p>
+
+      <h4><em>Step 1</em>Take the tour</h4>
+      <ol class="lines">
+        <li>Open the account menu and find your role and your account identifier. You will need that identifier any time you connect a tool such as dbt or a driver.</li>
+        <li>Go to the worksheets area under Projects and create a new SQL worksheet. Click its title to rename it to something like <code>m2-walkthrough</code>.</li>
+        <li>At the top of the worksheet, pick the role <code>SYSADMIN</code> and the warehouse <code>LEARN_WH</code>. Then choose the database <code>COURSE_DB</code> and the schema <code>M2_WORKSPACE</code>.</li>
+        <li>In the object browser beside the editor, expand the database, the schema and then Tables. Open <code>SUPPLIERS</code> to see its columns.</li>
+        <li>Visit Data, then Databases, for the full-page version of the same tree. Click a table to see its details and preview its rows.</li>
+      </ol>
+
+      <h4><em>Step 2</em>Check your role in SQL, then watch permissions bite</h4>
+      <p>The dropdowns are only a shortcut for SQL. Everything they do, you can do with statements, and statements are what you will schedule and share.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Who am I, which role is active, and which roles could I switch to?
+SELECT CURRENT_USER()            AS me,
+       CURRENT_ROLE()            AS active_role,
+       CURRENT_AVAILABLE_ROLES() AS roles_i_can_use;
+
+-- List every role in the account that you are allowed to see
+SHOW ROLES;
+
+-- Now step down to the weakest role and try to reach our data
+USE ROLE PUBLIC;
+SELECT COUNT(*) FROM COURSE_DB.M2_WORKSPACE.SUPPLIERS;
+
+-- Put your normal role back
+USE ROLE SYSADMIN;</code></pre>
+      </div>
+      <p>The query under <code>PUBLIC</code> should fail, either with a message that the object does not exist or you are not authorized, or because no warehouse is active. Snowflake hides objects your role has no rights on rather than showing them greyed out. Keep that sentence in mind the next time a colleague says a table has "disappeared".</p>
+
+      <h4><em>Step 3</em>Explore with SHOW and DESCRIBE</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SHOW DATABASES;                                    -- every database your role can see
+SHOW SCHEMAS IN DATABASE COURSE_DB;                -- schemas inside one database
+SHOW TABLES  IN SCHEMA COURSE_DB.M2_WORKSPACE;     -- tables, with row counts and sizes
+SHOW VIEWS   IN SCHEMA COURSE_DB.M2_WORKSPACE;     -- views and their definitions
+
+DESCRIBE TABLE SUPPLIERS;                          -- column names, types and nullability</code></pre>
+      </div>
+      <p>The <code>SHOW</code> family is metadata-only, so it is quick and costs nothing in compute. You will use these commands constantly, because they are the fastest way to answer "what is in here?"</p>
+
+      <h4><em>Step 4</em>Query the output of a SHOW command</h4>
+      <p>The output of <code>SHOW</code> is a result set like any other, and you can filter it with SQL. This trick turns up in real automation scripts.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SHOW WAREHOUSES;
+
+-- Run this immediately after the SHOW, with nothing in between
+SELECT "name", "size", "state", "auto_suspend"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "name";</code></pre>
+      </div>
+      <p><code>LAST_QUERY_ID()</code> returns the ID of your previous query, and <code>RESULT_SCAN</code> turns its output into a table. The column names are lowercase and in double quotes because <code>SHOW</code> produces them that way, which leads us to the next step.</p>
+
+      <h4><em>Step 5</em>Learn the identifier rule that bites everyone once</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Id is unquoted, so Snowflake stores it as ID.
+-- "Name" is in double quotes, so Snowflake keeps the exact case.
+CREATE OR REPLACE TABLE CASE_DEMO (Id INT, "Name" VARCHAR);
+DESCRIBE TABLE CASE_DEMO;
+
+SELECT id     FROM CASE_DEMO;   -- works: unquoted names are read as upper case
+SELECT name   FROM CASE_DEMO;   -- fails on purpose: there is no column called NAME
+SELECT "Name" FROM CASE_DEMO;   -- works: quotes must match the stored case exactly
+
+DROP TABLE CASE_DEMO;           -- tidy up</code></pre>
+      </div>
+      <p>The rule is simple. Unquoted identifiers are case-insensitive and stored in upper case. Quoted identifiers are case-sensitive forever. My advice is to never use quotes when creating your own objects, and you will avoid a whole class of confusing errors.</p>
+
+      <h4><em>Step 6</em>Run, chart and tag</h4>
+      <p>Now let's use the worksheet properly. Run the statement under your cursor with <code>Cmd+Enter</code> (<code>Ctrl+Enter</code> on Windows). Run the whole worksheet with <code>Cmd+Shift+Enter</code>. Toggle a comment on the selected lines with <code>Cmd+/</code>.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A query tag labels everything you run until you remove it
+ALTER SESSION SET QUERY_TAG = 'module2-lab';
+
+-- Suppliers per region, from the view we built
+SELECT region,
+       COUNT(*) AS suppliers
+FROM   V_SUPPLIERS_BY_REGION
+GROUP BY region
+ORDER BY region;
+
+-- Find the tagged queries in history
+SELECT query_id,
+       query_tag,
+       LEFT(query_text, 50) AS query_start
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+WHERE  query_tag = 'module2-lab'
+ORDER BY start_time DESC;
+
+-- Remove the tag
+ALTER SESSION UNSET QUERY_TAG;</code></pre>
+      </div>
+      <p>After the region query runs, look at the results pane. Switch to the chart view and pick a bar chart with <code>REGION</code> on the horizontal axis. Quick charts like this are great for sanity checks. You can also download results from the same pane. In real teams, query tags are how cost and performance get traced back to a pipeline or a person.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m2-exercise" aria-labelledby="m2-ex-t">
+      <div class="part-head">
+        <h3 id="m2-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Your turn. Open a fresh worksheet, name it, and work through these without peeking. Everything you need is in the walkthrough.</p>
+      <div class="task">
+        <h4>Build and inspect your workspace</h4>
+        <ol>
+          <li>Set your context with <code>USE</code> statements: role <code>SYSADMIN</code>, warehouse <code>LEARN_WH</code>, schema <code>COURSE_DB.M2_WORKSPACE</code>. Prove it with one query using context functions.</li>
+          <li>Set the session query tag to <code>m2-exercise</code>. Then, from <code>V_SUPPLIERS_BY_REGION</code>, return for each region the number of suppliers, the average account balance rounded to 2 decimals, and the highest account balance. Put the region with the most suppliers first.</li>
+          <li>Find that query in history by its tag and return its query ID and its run time in seconds. Then remove the tag.</li>
+          <li>Create a schema called <code>M2_SANDBOX</code> in <code>COURSE_DB</code> with the comment <code>Scratch space for experiments</code>. List the schemas whose names start with <code>M2</code> so you can see the comment.</li>
+          <li>Switch to <code>PUBLIC</code> and check whether it can see <code>COURSE_DB</code>. Then switch back to <code>SYSADMIN</code>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m2-solution" aria-labelledby="m2-sol-t">
+      <div class="part-head">
+        <h3 id="m2-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Give it an honest try first. Then open my answer and compare.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m2_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Task 1: context, then proof
+USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M2_WORKSPACE;
+
+SELECT CURRENT_ROLE()      AS role_now,
+       CURRENT_WAREHOUSE() AS warehouse_now,
+       CURRENT_SCHEMA()    AS schema_now;
+
+-- Task 2: tag the session, then summarise suppliers by region
+ALTER SESSION SET QUERY_TAG = 'm2-exercise';
+
+SELECT region,
+       COUNT(*)                 AS suppliers,
+       ROUND(AVG(s_acctbal), 2) AS avg_balance,
+       MAX(s_acctbal)           AS top_balance
+FROM   V_SUPPLIERS_BY_REGION
+GROUP BY region
+ORDER BY suppliers DESC;
+
+-- Task 3: find the tagged query, then clear the tag
+SELECT query_id,
+       total_elapsed_time / 1000 AS seconds
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 20))
+WHERE  query_tag = 'm2-exercise'
+  AND  query_text ILIKE '%top_balance%'          -- pick out the summary query
+  AND  query_text NOT ILIKE '%query_history%'    -- and not this lookup
+ORDER BY start_time DESC;
+
+ALTER SESSION UNSET QUERY_TAG;
+
+-- Task 4: a sandbox schema with a comment, then list M2 schemas
+CREATE SCHEMA IF NOT EXISTS COURSE_DB.M2_SANDBOX
+  COMMENT = 'Scratch space for experiments';
+SHOW SCHEMAS LIKE 'M2%' IN DATABASE COURSE_DB;
+
+-- Task 5: what can PUBLIC see?
+USE ROLE PUBLIC;
+SHOW DATABASES LIKE 'COURSE_DB';    -- expect no rows
+USE ROLE SYSADMIN;                  -- always switch back</code></pre>
+          </div>
+          <p>For Task 3, the tag filter alone would also return the history lookup itself, because the tag is still set while it runs. The two extra conditions pick out just the summary query. In Task 5, the empty result is the point. <code>PUBLIC</code> has no privileges on <code>COURSE_DB</code>, so Snowflake shows it nothing. We turn that around in Module 8, where you grant access on purpose.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m2-check" aria-labelledby="m2-check-t">
+      <div class="part-head"><h3 id="m2-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="SYSADMIN creates and owns warehouses, databases and other objects. ACCOUNTADMIN is for account-level tasks.">
+          <p>Which role should you normally use to create databases and warehouses?</p>
+          <div class="opts">
+            <button type="button">ACCOUNTADMIN</button>
+            <button type="button">SYSADMIN</button>
+            <button type="button">PUBLIC</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="Unquoted identifiers are stored in upper case, so a column created as &quot;Name&quot; can only be reached with the same quotes and case.">
+          <p>You created a column as "Name" in double quotes, and <code>SELECT name</code> now fails. Why?</p>
+          <div class="opts">
+            <button type="button">Quoted names keep their exact case, and NAME is not the same as Name</button>
+            <button type="button">The warehouse is suspended</button>
+            <button type="button">name is a reserved word</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Snowflake does not reveal objects your active role cannot use, so you see a does-not-exist or not-authorized message.">
+          <p>Your active role has no privileges on a table. What happens when you query it?</p>
+          <div class="opts">
+            <button type="button">The table shows greyed out in the sidebar</button>
+            <button type="button">You get an error that it does not exist or you are not authorized</button>
+            <button type="button">You see the table but its rows are empty</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Find your way around Snowsight and say what each area is for.</li>
+          <li>Name the system roles and explain why ACCOUNTADMIN is not an everyday role.</li>
+          <li>Use <code>USE</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>RESULT_SCAN</code> and query tags in a worksheet.</li>
+          <li>Predict how quoted and unquoted identifiers behave.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-3.html">Module 3</a>, Virtual Warehouses. We finally open the compute layer and learn to size it, scale it and keep the bill small.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 2.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

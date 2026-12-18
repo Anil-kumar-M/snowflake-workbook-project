@@ -1,0 +1,10 @@
+{
+  "name": "snowflake-workbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static Snowflake training workbook",
+  "scripts": {
+    "start": "python3 serve.py",
+    "serve": "python3 serve.py"
+  }
+}

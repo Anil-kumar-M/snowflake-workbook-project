@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 4: Data Loading and Unloading · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="4">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-4" aria-labelledby="m4-title">
+    <div class="m-head">
+      <span class="m-tag">Module 4</span>
+      <h2 id="m4-title">Data Loading and Unloading</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Uses <code>CUSTOMER</code> and <code>ORDERS</code> from <code>TPCH_SF1</code></li>
+        <li>Runs on <code>LEARN_WH</code>, with no files to download</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m4-intro">1 Introduction</a></li>
+        <li><a href="#m4-setup">2 Data setup</a></li>
+        <li><a href="#m4-walk">3 Walkthrough</a></li>
+        <li><a href="#m4-exercise">4 Exercise</a></li>
+        <li><a href="#m4-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m4-intro" aria-labelledby="m4-intro-t">
+      <div class="part-head">
+        <h3 id="m4-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 4. Data is useless inside Snowflake until it gets there, and in real jobs, loading is where pipelines most often break. So let's learn it properly.</p>
+      <p class="say">Snowflake loads data from files, and the files wait in a place called a stage. A stage is simply a location Snowflake can read files from. You load a table by copying from a stage into it with <code>COPY INTO</code>, and you unload a table by copying in the other direction. There are four kinds of stage.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Stage</th><th>How you refer to it</th><th>Good for</th></tr></thead>
+          <tbody>
+            <tr><td>User stage</td><td><code>@~</code></td><td>Your own private files. Every user has one.</td></tr>
+            <tr><td>Table stage</td><td><code>@%TABLE_NAME</code></td><td>Files meant for a single table. Every table has one.</td></tr>
+            <tr><td>Named internal stage</td><td><code>@stage_name</code></td><td>A shared staging area inside Snowflake, with its own privileges and defaults.</td></tr>
+            <tr><td>External stage</td><td><code>@stage_name</code> with a <code>URL</code></td><td>Files that stay in your own S3, Azure or Google Cloud bucket.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Which loading method fits depends on how your data arrives. Tap each situation below and I will tell you what I reach for.</p>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Loading situations">
+          <button type="button" class="lchip" data-n="0" aria-pressed="true"><b>One file, once</b><span>A CSV someone emailed me</span></button>
+          <button type="button" class="lchip" data-n="1" aria-pressed="false"><b>Daily batch</b><span>Files land in a bucket each night</span></button>
+          <button type="button" class="lchip" data-n="2" aria-pressed="false"><b>Files all day</b><span>Load within minutes of arrival</span></button>
+          <button type="button" class="lchip" data-n="3" aria-pressed="false"><b>Row events</b><span>App or Kafka messages</span></button>
+          <button type="button" class="lchip" data-n="4" aria-pressed="false"><b>Data going out</b><span>Another system needs files</span></button>
+        </div>
+        <div class="detail" id="load-detail" aria-live="polite"></div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>File size changes your bill and your speed.</b> Aim for compressed files of roughly 100 to 250 MB. A million tiny files load slowly and cost more to track, and a few giant files cannot be read in parallel.</li>
+        <li><b>COPY INTO remembers what it loaded.</b> Snowflake keeps load metadata for a table for 64 days and skips files it has already loaded. That protects you from duplicates, and it surprises people who rerun a load.</li>
+        <li><b>Bad rows are normal.</b> Real files contain surprises. You decide in advance whether one bad row stops the load or gets skipped and reported.</li>
+        <li><b>Batch and continuous cost differently.</b> A scheduled <code>COPY INTO</code> uses your warehouse. Snowpipe uses serverless compute and bills for what it loads. Neither is always cheaper, so choose on freshness needs first.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"What is the difference between COPY INTO and Snowpipe?" Here is my answer: "COPY INTO is a batch command that runs on a warehouse I choose and schedule. Snowpipe is serverless and event-driven. It picks up new files shortly after they land, usually through cloud storage event notifications, and loads them continuously. COPY keeps load history for 64 days and Snowpipe for 14. For row-level streaming I would use Snowpipe Streaming instead."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m4-setup" aria-labelledby="m4-setup-t">
+      <div class="part-head">
+        <h3 id="m4-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">Normally the files would come from your laptop or a bucket. To keep this course self-contained, I have a trick. We unload the sample customer table into files on a stage, and then we load those files back like any other data. You practice both directions with nothing to download.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m4_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M4_LOADING;
+USE SCHEMA COURSE_DB.M4_LOADING;
+
+-- 1. Two file formats: how to write CSV files, and how to read them back
+--    Quoting fields protects values that contain commas
+CREATE OR REPLACE FILE FORMAT CSV_UNLOAD_FMT
+  TYPE = 'CSV'
+  FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+  COMPRESSION = 'GZIP';
+
+CREATE OR REPLACE FILE FORMAT CSV_LOAD_FMT
+  TYPE = 'CSV'
+  FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+  SKIP_HEADER = 1;                    -- our files start with a header row
+
+-- 2. A named internal stage: a folder inside Snowflake for our files
+CREATE OR REPLACE STAGE M4_STAGE COMMENT = 'Module 4 practice stage';
+
+-- 3. Two target tables
+CREATE OR REPLACE TABLE CUSTOMERS_LOADED (
+  c_custkey    NUMBER(38,0),
+  c_name       VARCHAR(25),
+  c_address    VARCHAR(40),
+  c_nationkey  NUMBER(38,0),
+  c_phone      VARCHAR(15),
+  c_acctbal    NUMBER(12,2),
+  c_mktsegment VARCHAR(10),
+  c_comment    VARCHAR(117)
+);
+
+CREATE OR REPLACE TABLE CUSTOMERS_SLIM (
+  cust_id NUMBER(38,0),
+  name    VARCHAR(25),
+  segment VARCHAR(10)
+);
+
+-- 4. Create our "incoming files" by unloading the sample table to the stage
+COPY INTO @M4_STAGE/customers/
+FROM (
+  SELECT c_custkey, c_name, c_address, c_nationkey,
+         c_phone, c_acctbal, c_mktsegment, c_comment
+  FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER
+)
+FILE_FORMAT   = (FORMAT_NAME = 'CSV_UNLOAD_FMT')
+HEADER        = TRUE
+MAX_FILE_SIZE = 5000000               -- about 5 MB, so we get several files
+OVERWRITE     = TRUE;</code></pre>
+      </div>
+      <p class="say">The last statement returns one row showing <code>rows_unloaded</code>. It should say 150,000. You have just done your first unload, and we have files to practice on.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m4-walk" aria-labelledby="m4-walk-t">
+      <div class="part-head">
+        <h3 id="m4-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">Keep one worksheet open and run the blocks in order. Each one adds a new idea.</p>
+
+      <h4><em>Step 1</em>Look at what is on the stage</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- List the files on our named stage
+LIST @M4_STAGE;
+
+-- Every user and every table also has a stage of its own, which is empty for now
+LIST @~;
+LIST @%CUSTOMERS_LOADED;
+
+-- You can query staged files directly, before loading anything
+SELECT METADATA$FILENAME         AS file_name,
+       METADATA$FILE_ROW_NUMBER  AS row_in_file,
+       t.$1                      AS c_custkey,
+       t.$2                      AS c_name,
+       t.$7                      AS c_mktsegment
+FROM   @M4_STAGE/customers/ (FILE_FORMAT =&gt; 'CSV_LOAD_FMT') t
+LIMIT 5;</code></pre>
+      </div>
+      <p>You should see several <code>.csv.gz</code> files under <code>customers/</code>, compressed by the unload. The last query reads inside them. <code>$1</code>, <code>$2</code> and so on are column positions, and the <code>METADATA$</code> columns tell you which file and row each value came from. This is the fastest way to inspect a file before you commit to loading it.</p>
+
+      <h4><em>Step 2</em>Dry-run the load</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Test the load without loading anything
+COPY INTO CUSTOMERS_LOADED
+FROM @M4_STAGE/customers/
+FILE_FORMAT     = (FORMAT_NAME = 'CSV_LOAD_FMT')
+VALIDATION_MODE = 'RETURN_ERRORS';</code></pre>
+      </div>
+      <p>If the result is empty, the files would load cleanly. Any problem rows would be listed with the file, line and reason. I run this on every new feed before the first real load.</p>
+
+      <h4><em>Step 3</em>Load for real</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">COPY INTO CUSTOMERS_LOADED
+FROM @M4_STAGE/customers/                         -- every file under this path
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT')      -- how to read them
+ON_ERROR    = 'ABORT_STATEMENT';                  -- stop if any row is bad (the default for COPY)
+
+SELECT COUNT(*) AS loaded_rows FROM CUSTOMERS_LOADED;   -- expect 150000</code></pre>
+      </div>
+      <p>The result lists one row per file with its status, <code>rows_parsed</code> and <code>rows_loaded</code>. Add them up and compare with the count. Always reconcile a load like this, because a silent shortfall is the nastiest kind of bug.</p>
+
+      <h4><em>Step 4</em>Run it again and watch nothing happen</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Same statement, second time
+COPY INTO CUSTOMERS_LOADED
+FROM @M4_STAGE/customers/
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT');
+
+SELECT COUNT(*) FROM CUSTOMERS_LOADED;            -- still 150000
+
+-- Do NOT run the next line. FORCE = TRUE ignores the load history and loads
+-- the same files again, which would double every row in the table:
+-- COPY INTO CUSTOMERS_LOADED FROM @M4_STAGE/customers/
+--   FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT') FORCE = TRUE;</code></pre>
+      </div>
+      <p>The message says no files were processed. Snowflake remembered that it had already loaded them, which is the 64-day load metadata I mentioned. It is a safety net. Use <code>FORCE</code> only when you truly mean to load a file twice.</p>
+
+      <h4><em>Step 5</em>Handle a bad file</h4>
+      <p>Let's create a file with a deliberately broken row, and see how the error options behave.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A small file: 5 good rows and 1 row where the key is text instead of a number
+COPY INTO @M4_STAGE/bad/
+FROM (
+  SELECT TO_VARCHAR(c_custkey) AS c_custkey, c_name, c_address, c_nationkey,
+         c_phone, c_acctbal, c_mktsegment, c_comment
+  FROM   (SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER LIMIT 5)
+  UNION ALL
+  SELECT 'not_a_number', 'bad row', 'nowhere', 1, '000-000-0000', 0, 'BUILDING', 'deliberately broken'
+)
+FILE_FORMAT = (FORMAT_NAME = 'CSV_UNLOAD_FMT')
+HEADER      = TRUE
+OVERWRITE   = TRUE;
+
+-- A scratch table with the same columns, so we leave the real one alone
+CREATE OR REPLACE TABLE CUSTOMERS_TEST LIKE CUSTOMERS_LOADED;
+
+-- Attempt 1: strict. This should fail and load nothing
+COPY INTO CUSTOMERS_TEST
+FROM @M4_STAGE/bad/
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT')
+ON_ERROR    = 'ABORT_STATEMENT';
+
+-- Attempt 2: forgiving. Load the good rows and skip the bad one
+COPY INTO CUSTOMERS_TEST
+FROM @M4_STAGE/bad/
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT')
+ON_ERROR    = 'CONTINUE';
+
+SELECT COUNT(*) FROM CUSTOMERS_TEST;              -- expect 5
+
+-- What went wrong in that last load?
+SELECT * FROM TABLE(VALIDATE(CUSTOMERS_TEST, JOB_ID =&gt; '_last'));</code></pre>
+      </div>
+      <p>Attempt 1 fails with a message about a value that is not a number, and nothing is loaded. Attempt 2 loads the five good rows. The final query reads the rejected row back, with the reason. The other common choice is <code>SKIP_FILE</code>, which drops a whole file if it has any error. Which one is right depends on whether a partial load is acceptable for that feed.</p>
+
+      <h4><em>Step 6</em>Transform while you load</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Load only three columns, and tidy one of them on the way in
+COPY INTO CUSTOMERS_SLIM (cust_id, name, segment)
+FROM (
+  SELECT t.$1,            -- customer key
+         UPPER(t.$2),     -- name in capitals
+         t.$7             -- market segment
+  FROM   @M4_STAGE/customers/ t
+)
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT');
+
+SELECT segment, COUNT(*) AS customers
+FROM   CUSTOMERS_SLIM
+GROUP BY segment
+ORDER BY customers DESC;</code></pre>
+      </div>
+      <p>The same files feed a second table with a different shape. This is why stages and tables are separate ideas. Simple reshaping like this is fine during a load, and heavier logic belongs in a transformation layer afterwards.</p>
+
+      <h4><em>Step 7</em>Meet Snowpipe</h4>
+      <p>Snowpipe is a pipe object that holds a <code>COPY INTO</code> statement and runs it automatically when new files arrive. First, a pipe you can create right now. It has no auto-ingest because our stage is internal, but it shows the object and its status.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_7a.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TABLE CUSTOMERS_PIPED LIKE CUSTOMERS_LOADED;
+
+-- A pipe is a named COPY INTO statement
+CREATE OR REPLACE PIPE M4_PIPE AS
+  COPY INTO CUSTOMERS_PIPED
+  FROM @M4_STAGE/customers/
+  FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT');
+
+SHOW PIPES LIKE 'M4_PIPE';
+SELECT SYSTEM$PIPE_STATUS('M4_PIPE');             -- JSON describing the pipe's state
+
+-- Ask the pipe to pick up the files already staged
+ALTER PIPE M4_PIPE REFRESH;</code></pre>
+      </div>
+      <p>Snowpipe works in the background, so give it a minute or two and then run <code>SELECT COUNT(*) FROM CUSTOMERS_PIPED</code>. If your account does not accept the refresh on an internal stage, do not worry. The important part is the next block, which is how a real pipeline is built. Read it, but do not run it, because it needs your own cloud bucket.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_7b.sql (read only)</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A trusted connection to your bucket, so no keys are stored in SQL
+CREATE STORAGE INTEGRATION S3_INT
+  TYPE                      = EXTERNAL_STAGE
+  STORAGE_PROVIDER          = 'S3'
+  ENABLED                   = TRUE
+  STORAGE_AWS_ROLE_ARN      = 'arn:aws:iam::&lt;your-account-id&gt;:role/&lt;your-role&gt;'
+  STORAGE_ALLOWED_LOCATIONS = ('s3://my-bucket/orders/');
+
+-- An external stage that points at the bucket
+CREATE STAGE EXT_ORDERS
+  URL                = 's3://my-bucket/orders/'
+  STORAGE_INTEGRATION = S3_INT
+  FILE_FORMAT        = (TYPE = 'PARQUET');
+
+-- A pipe that loads each new file as soon as the bucket announces it
+CREATE PIPE ORDERS_PIPE
+  AUTO_INGEST = TRUE
+AS
+  COPY INTO ORDERS_RAW
+  FROM @EXT_ORDERS
+  MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;</code></pre>
+      </div>
+      <p>With <code>AUTO_INGEST</code>, <code>SHOW PIPES</code> gives you a notification channel. You point your bucket's event notifications at it, and from then on files are loaded within minutes of landing, with no warehouse for you to manage and no schedule to maintain.</p>
+
+      <h4><em>Step 8</em>Unload with options, and tidy up</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Unload a query result, not just a table, as Parquet
+COPY INTO @M4_STAGE/exports/segments_
+FROM (
+  SELECT c_mktsegment, COUNT(*) AS customers, ROUND(AVG(c_acctbal), 2) AS avg_balance
+  FROM   CUSTOMERS_LOADED
+  GROUP BY c_mktsegment
+)
+FILE_FORMAT = (TYPE = 'PARQUET')
+HEADER      = TRUE       -- keep the column names inside the file
+OVERWRITE   = TRUE;
+
+LIST @M4_STAGE/exports/;
+
+-- Remove files you no longer need. Staged files are storage you pay for
+REMOVE @M4_STAGE/bad/;</code></pre>
+      </div>
+      <p>To get an unloaded file onto your own machine, use <code>GET</code>. <code>PUT</code> and <code>GET</code> run from SnowSQL or the Snowflake CLI, not from a worksheet. And that is the reverse trip: <code>PUT</code> uploads a local file to an internal stage, which is how a one-off file from your laptop would start the journey we practiced today.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m4-exercise" aria-labelledby="m4-ex-t">
+      <div class="part-head">
+        <h3 id="m4-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now it is your turn to run a complete feed, from files to a reconciled table. Use the same stage and file formats, and the <code>ORDERS</code> table from the sample data.</p>
+      <div class="task">
+        <h4>Load a year of orders</h4>
+        <ol>
+          <li>Unload only the orders placed in 1995 from <code>SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS</code> to <code>@M4_STAGE/orders_1995/</code>, as compressed CSV with a header row. List the files.</li>
+          <li>Create a table <code>ORDERS_1995</code> with columns matching <code>ORDERS</code>. Dry-run the load, then load it with <code>ABORT_STATEMENT</code>. Prove the table holds exactly as many rows as the source query returns for 1995.</li>
+          <li>Run the same load statement a second time. What happens, and why?</li>
+          <li>Create <code>ORDERS_SLIM</code> with just the order key, order date and total price, and fill it from the same staged files using a transforming <code>COPY INTO</code>.</li>
+          <li>Write, but do not run, a Snowpipe definition that would load new files from an external stage called <code>@ORDERS_EXT</code> into <code>ORDERS_1995</code> automatically.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m4-solution" aria-labelledby="m4-sol-t">
+      <div class="part-head">
+        <h3 id="m4-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Run yours to the end first, including the row-count check, and then open mine.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m4_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M4_LOADING;
+
+-- Task 1: unload 1995 orders
+COPY INTO @M4_STAGE/orders_1995/
+FROM (
+  SELECT *
+  FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+  WHERE  o_orderdate &gt;= '1995-01-01'
+    AND  o_orderdate &lt;  '1996-01-01'
+)
+FILE_FORMAT = (FORMAT_NAME = 'CSV_UNLOAD_FMT')
+HEADER      = TRUE
+OVERWRITE   = TRUE;
+
+LIST @M4_STAGE/orders_1995/;
+
+-- Task 2: target table, dry run, real load, reconcile
+CREATE OR REPLACE TABLE ORDERS_1995 (
+  o_orderkey      NUMBER(38,0),
+  o_custkey       NUMBER(38,0),
+  o_orderstatus   VARCHAR(1),
+  o_totalprice    NUMBER(12,2),
+  o_orderdate     DATE,
+  o_orderpriority VARCHAR(15),
+  o_clerk         VARCHAR(15),
+  o_shippriority  NUMBER(38,0),
+  o_comment       VARCHAR(79)
+);
+
+COPY INTO ORDERS_1995
+FROM @M4_STAGE/orders_1995/
+FILE_FORMAT     = (FORMAT_NAME = 'CSV_LOAD_FMT')
+VALIDATION_MODE = 'RETURN_ERRORS';             -- expect no rows
+
+COPY INTO ORDERS_1995
+FROM @M4_STAGE/orders_1995/
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT')
+ON_ERROR    = 'ABORT_STATEMENT';
+
+SELECT (SELECT COUNT(*) FROM ORDERS_1995) AS loaded,
+       (SELECT COUNT(*)
+        FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+        WHERE  o_orderdate &gt;= '1995-01-01'
+          AND  o_orderdate &lt;  '1996-01-01') AS in_source;   -- the two numbers must match
+
+-- Task 3: the same load again processes zero files (load metadata)
+COPY INTO ORDERS_1995
+FROM @M4_STAGE/orders_1995/
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT');
+
+-- Task 4: a slim table, filled with a transforming load
+CREATE OR REPLACE TABLE ORDERS_SLIM (
+  order_key   NUMBER(38,0),
+  order_date  DATE,
+  total_price NUMBER(12,2)
+);
+
+COPY INTO ORDERS_SLIM (order_key, order_date, total_price)
+FROM (
+  SELECT t.$1,   -- o_orderkey
+         t.$5,   -- o_orderdate
+         t.$4    -- o_totalprice
+  FROM   @M4_STAGE/orders_1995/ t
+)
+FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT');
+
+-- Task 5: do not run. @ORDERS_EXT does not exist in your account
+CREATE PIPE ORDERS_PIPE
+  AUTO_INGEST = TRUE
+AS
+  COPY INTO ORDERS_1995
+  FROM @ORDERS_EXT
+  FILE_FORMAT = (FORMAT_NAME = 'CSV_LOAD_FMT');</code></pre>
+          </div>
+          <p><b>Task 2.</b> The reconcile query is the habit I most want you to keep. A load that finishes without an error is not the same as a load that is correct.</p>
+          <p><b>Task 3.</b> Nothing loads, and no rows are added. Snowflake keeps load metadata for the table for 64 days and skips files it has already loaded from that path. Without that, every rerun after a failure would risk duplicates.</p>
+          <p><b>Task 5.</b> The pipe reads from the stage you name, and the stage needs a storage integration and event notifications set up with your cloud provider. In a real project, that setup is usually the longest part of the job.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m4-check" aria-labelledby="m4-check-t">
+      <div class="part-head"><h3 id="m4-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="Snowflake keeps load metadata for a table for 64 days and skips files it has already loaded, which protects you from loading duplicates.">
+          <p>You rerun the same COPY INTO and it loads 0 files. What happened?</p>
+          <div class="opts">
+            <button type="button">The stage is empty</button>
+            <button type="button">Snowflake remembers it already loaded those files</button>
+            <button type="button">The warehouse was too small</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Snowpipe with auto-ingest reacts to new files in cloud storage and loads them with serverless compute, so there is no schedule and no warehouse to manage.">
+          <p>Files land in a cloud bucket all day and should be loaded within minutes of arriving. What fits best?</p>
+          <div class="opts">
+            <button type="button">A nightly COPY INTO on a large warehouse</button>
+            <button type="button">Snowpipe with auto-ingest</button>
+            <button type="button">Manual INSERT statements</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="A bulk COPY INTO defaults to ABORT_STATEMENT, so one bad row stops the load. You opt in to CONTINUE or SKIP_FILE when partial loads are acceptable.">
+          <p>What is the default ON_ERROR behavior of a bulk COPY INTO?</p>
+          <div class="opts">
+            <button type="button">CONTINUE</button>
+            <button type="button">SKIP_FILE</button>
+            <button type="button">ABORT_STATEMENT</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Choose between the four stage types and read files straight from a stage.</li>
+          <li>Validate, load and reconcile a feed with <code>COPY INTO</code>.</li>
+          <li>Control bad rows with <code>ON_ERROR</code> and read the rejects back.</li>
+          <li>Explain how Snowpipe differs from a batch load, and sketch an auto-ingest pipeline.</li>
+          <li>Unload tables and query results to files.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-5.html">Module 5</a>, Semi-Structured Data. We load JSON and Parquet into a <code>VARIANT</code> column and flatten it into rows.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 4.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 12: Table Types and Data Lake Features · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="12">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-12" aria-labelledby="m12-title">
+    <div class="m-head">
+      <span class="m-tag">Module 12</span>
+      <h2 id="m12-title">Table Types and Data Lake Features</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Uses a copy of <code>ORDERS</code> from <code>TPCH_SF1</code></li>
+        <li>External and Iceberg tables are read-only steps, because they need a cloud bucket</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m12-intro">1 Introduction</a></li>
+        <li><a href="#m12-setup">2 Data setup</a></li>
+        <li><a href="#m12-walk">3 Walkthrough</a></li>
+        <li><a href="#m12-exercise">4 Exercise</a></li>
+        <li><a href="#m12-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <section class="part" id="m12-intro" aria-labelledby="m12-intro-t">
+      <div class="part-head">
+        <h3 id="m12-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 12. In Module 6 you learned that Time Travel and Fail-safe protect your data, and in Module 11 you saw that they also cost storage. This module connects the two. Snowflake lets you choose how much protection a table gets, and that choice is the table type.</p>
+      <p class="say">Then we look at the other direction: data that does not live inside Snowflake storage at all, such as files in a cloud bucket, and how external tables and Iceberg tables let you query it.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Type</th><th>Lives</th><th>Time Travel</th><th>Fail-safe</th><th>Best for</th></tr></thead>
+          <tbody>
+            <tr><td>Permanent</td><td>Until dropped</td><td>1 day, or up to 90 on Enterprise edition and above</td><td>7 days</td><td>Business data you cannot lose</td></tr>
+            <tr><td>Transient</td><td>Until dropped</td><td>0 or 1 day</td><td>None</td><td>Staging, scratch and rebuildable data</td></tr>
+            <tr><td>Temporary</td><td>This session only</td><td>0 or 1 day</td><td>None</td><td>Intermediate results inside one job</td></tr>
+            <tr><td>External</td><td>Files stay in your bucket</td><td>None</td><td>None</td><td>Read-only queries over files</td></tr>
+            <tr><td>Iceberg</td><td>Open table format in your bucket</td><td>Through Iceberg snapshots</td><td>None from Snowflake</td><td>Sharing one copy of data with other engines</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Pick a type below and see what it means in practice.</p>
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="tt-type">Table type</label>
+            <select id="tt-type">
+              <option value="perm">Permanent</option>
+              <option value="trans">Transient</option>
+              <option value="temp">Temporary</option>
+              <option value="ext">External</option>
+              <option value="ice">Iceberg</option>
+            </select>
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="tt-head"></span>
+          <span id="tt-detail"></span>
+        </div>
+      </div>
+
+      <h4>Secure views, in one paragraph</h4>
+      <p class="say">An ordinary view lets people with the right privileges read its definition, and the optimizer may push a user's filters into it in ways that can, in theory, leak data. A secure view hides its definition from everyone but the owner and turns off those optimizations. You saw one in Module 7, because sharing requires it. The price is some performance, so use secure views where protection matters, and not by default.</p>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Staging tables are the biggest saving.</b> Raw landing tables are rebuilt from source anyway. Making them transient removes Fail-safe storage, and a short retention removes most Time Travel storage.</li>
+        <li><b>The type is chosen at creation.</b> You cannot convert a permanent table to transient. You recreate it, usually with <code>CREATE TABLE ... CLONE</code> or <code>AS SELECT</code>.</li>
+        <li><b>Open formats reduce lock-in.</b> Iceberg lets Snowflake and engines like Spark read the same files, which is why this topic now appears in architecture discussions.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"Difference between permanent, transient and temporary tables?" Here is my answer: "Permanent tables have Time Travel up to 90 days on Enterprise and a 7-day Fail-safe. Transient tables keep up to one day of Time Travel and have no Fail-safe, so they are cheaper and suit staging data that can be rebuilt. Temporary tables are transient-like and also disappear when the session ends. I make landing and scratch layers transient and keep curated tables permanent." A good follow-up to mention: a temporary table can shadow a permanent table with the same name in that session.</p>
+      </div>
+    </section>
+
+    <section class="part" id="m12-setup" aria-labelledby="m12-setup-t">
+      <div class="part-head">
+        <h3 id="m12-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We create one schema and a small warehouse, then load the same orders into three different table types so we can compare them side by side.</p>
+      <div class="code">
+        <div class="code-bar"><span>m12_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M12_TABLES;
+USE SCHEMA COURSE_DB.M12_TABLES;
+
+CREATE WAREHOUSE IF NOT EXISTS M12_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+USE WAREHOUSE M12_WH;
+
+-- The same 1.5 million orders in three table types
+CREATE OR REPLACE TABLE ORDERS_PERM AS
+SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;
+
+CREATE OR REPLACE TRANSIENT TABLE ORDERS_TRANSIENT AS
+SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;
+
+CREATE OR REPLACE TEMPORARY TABLE ORDERS_TEMP AS
+SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;
+
+SELECT 'perm' AS t, COUNT(*) AS n FROM ORDERS_PERM
+UNION ALL SELECT 'transient', COUNT(*) FROM ORDERS_TRANSIENT
+UNION ALL SELECT 'temp', COUNT(*) FROM ORDERS_TEMP;   -- 1500000 each</code></pre>
+      </div>
+    </section>
+
+    <section class="part" id="m12-walk" aria-labelledby="m12-walk-t">
+      <div class="part-head">
+        <h3 id="m12-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+
+      <h4><em>Step 1</em>See the types and their retention</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SHOW TABLES IN SCHEMA COURSE_DB.M12_TABLES;
+
+SELECT "name", "kind", "retention_time"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "name";</code></pre>
+      </div>
+      <p>The <code>kind</code> column says <code>TABLE</code>, <code>TRANSIENT</code> or <code>TEMPORARY</code>. Retention is 1 day on a new table unless the account, database or schema set another default.</p>
+
+      <h4><em>Step 2</em>Test the retention limits</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A permanent table can ask for more history. On Standard edition 1 is the maximum, so this may fail
+ALTER TABLE ORDERS_PERM SET DATA_RETENTION_TIME_IN_DAYS = 7;
+
+-- A transient table can never go above 1 day. This statement fails on purpose
+ALTER TABLE ORDERS_TRANSIENT SET DATA_RETENTION_TIME_IN_DAYS = 7;
+
+-- But it can go down to 0, which switches Time Travel off and saves storage
+ALTER TABLE ORDERS_TRANSIENT SET DATA_RETENTION_TIME_IN_DAYS = 0;
+
+SHOW TABLES LIKE 'ORDERS_%';
+SELECT "name", "kind", "retention_time" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));</code></pre>
+      </div>
+      <p>Read the errors, because they are the lesson. The transient failure is the type's limit, and the permanent one, if you get it, is your edition's limit. Setting retention to 0 on staging tables is one of the cheapest optimizations you can make.</p>
+
+      <h4><em>Step 3</em>Prove that there is no way back</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Permanent: drop it, and UNDROP brings it back
+CREATE OR REPLACE TABLE DROP_ME_PERM AS SELECT 1 AS id;
+DROP TABLE DROP_ME_PERM;
+UNDROP TABLE DROP_ME_PERM;
+SELECT * FROM DROP_ME_PERM;                    -- one row
+
+-- Transient with retention 0: nothing to recover
+CREATE OR REPLACE TRANSIENT TABLE DROP_ME_TRANS
+  DATA_RETENTION_TIME_IN_DAYS = 0 AS SELECT 1 AS id;
+DROP TABLE DROP_ME_TRANS;
+UNDROP TABLE DROP_ME_TRANS;                    -- fails, as expected</code></pre>
+      </div>
+
+      <h4><em>Step 4</em>The temporary table shadow</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TABLE SHADOW_DEMO AS SELECT 'permanent' AS source;
+
+CREATE OR REPLACE TEMPORARY TABLE SHADOW_DEMO AS SELECT 'temporary' AS source;
+
+SELECT * FROM SHADOW_DEMO;       -- temporary: the session sees the temp table first
+
+DROP TABLE SHADOW_DEMO;          -- drops the temp one
+SELECT * FROM SHADOW_DEMO;       -- permanent: it was there all along</code></pre>
+      </div>
+      <p>This is a real source of confusion. If a job creates a temporary table with the name of a real table, every query in that session quietly reads the temporary one. Give temporary tables a clear prefix such as <code>TMP_</code>.</p>
+
+      <h4><em>Step 5</em>Make a whole schema transient</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TRANSIENT SCHEMA COURSE_DB.M12_STAGING;
+USE SCHEMA COURSE_DB.M12_STAGING;
+
+CREATE OR REPLACE TABLE RAW_ORDERS AS
+SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS LIMIT 1000;   -- no keyword needed
+
+SHOW TABLES IN SCHEMA COURSE_DB.M12_STAGING;
+SELECT "name", "kind" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));    -- TRANSIENT</code></pre>
+      </div>
+      <p>Every table created in a transient schema is transient. That is the neatest way to enforce a rule that all raw and staging data is rebuildable.</p>
+
+      <h4><em>Step 6</em>A secure view</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE SCHEMA COURSE_DB.M12_TABLES;
+
+CREATE OR REPLACE SECURE VIEW V_OPEN_ORDERS AS
+SELECT o_orderkey, o_custkey, o_orderdate, o_totalprice
+FROM   ORDERS_PERM
+WHERE  o_orderstatus = 'O';
+
+SHOW VIEWS LIKE 'V_OPEN_ORDERS';
+SELECT "name", "is_secure" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));   -- true
+
+SELECT COUNT(*) FROM V_OPEN_ORDERS;</code></pre>
+      </div>
+      <p>As the owner you still see the definition. A role that has only <code>SELECT</code> on the view would not, and that is the point. Remember this rule from Module 7: anything you put in a share must be a secure view.</p>
+
+      <h4><em>Step 7</em>External tables (read only)</h4>
+      <p>These steps need a cloud bucket with files, so I show them without running them. Here an external stage points at a bucket, and an external table reads Parquet files from it.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Not run in this course: needs your own bucket and a storage integration
+-- CREATE STAGE EXT_STAGE
+--   URL = 's3://my-bucket/orders/'
+--   STORAGE_INTEGRATION = MY_S3_INT
+--   FILE_FORMAT = (TYPE = PARQUET);
+--
+-- CREATE EXTERNAL TABLE EXT_ORDERS (
+--   o_orderkey  NUMBER  AS (VALUE:o_orderkey::NUMBER),
+--   o_orderdate DATE    AS (VALUE:o_orderdate::DATE)
+-- )
+-- LOCATION     = @EXT_STAGE
+-- AUTO_REFRESH = FALSE
+-- FILE_FORMAT  = (TYPE = PARQUET);
+--
+-- ALTER EXTERNAL TABLE EXT_ORDERS REFRESH;     -- reads the file list again
+-- SELECT COUNT(*) FROM EXT_ORDERS;</code></pre>
+      </div>
+      <p>The data never moves. Each row is exposed in a column called <code>VALUE</code>, and the column definitions cast parts of it. External tables are read-only, have no Time Travel, and are slower than native tables, because there are no micro-partitions of Snowflake's own to prune.</p>
+
+      <h4><em>Step 8</em>Iceberg tables (read only)</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Not run in this course: needs an external volume pointing at your bucket
+-- CREATE ICEBERG TABLE ORDERS_ICE (
+--   o_orderkey  NUMBER,
+--   o_orderdate DATE,
+--   o_totalprice NUMBER(12,2)
+-- )
+--   CATALOG         = 'SNOWFLAKE'
+--   EXTERNAL_VOLUME = 'MY_ICE_VOLUME'
+--   BASE_LOCATION   = 'orders_ice/';
+--
+-- INSERT INTO ORDERS_ICE
+-- SELECT o_orderkey, o_orderdate, o_totalprice
+-- FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;</code></pre>
+      </div>
+      <p>With Snowflake as the catalog, this table is fully writable and behaves like a native one, but the data and Iceberg metadata live in your bucket in an open format, so Spark or Trino can read the same files. The other option is an externally managed catalog, where another system owns the table and Snowflake reads it. The deciding questions are who writes and who owns the catalog.</p>
+
+      <h4><em>Step 9</em>Clean up</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_9.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">DROP SCHEMA IF EXISTS COURSE_DB.M12_STAGING;
+DROP SCHEMA IF EXISTS COURSE_DB.M12_TABLES;
+DROP WAREHOUSE IF EXISTS M12_WH;</code></pre>
+      </div>
+    </section>
+
+    <section class="part" id="m12-exercise" aria-labelledby="m12-ex-t">
+      <div class="part-head">
+        <h3 id="m12-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now, I want you to try this exercise. Your team lands raw files every night and rebuilds the curated tables from them, and finance has asked why storage keeps growing.</p>
+      <div class="task">
+        <h4>Redesign the layers</h4>
+        <ol>
+          <li>Recreate the setup if you dropped it. Create a transient schema <code>M12_LANDING</code> and a permanent schema <code>M12_CURATED</code>.</li>
+          <li>In the landing schema, load <code>RAW_CUSTOMERS</code> from <code>TPCH_SF1.CUSTOMER</code> and prove that it is transient.</li>
+          <li>Set the landing table's retention to 0 days, and show the setting with a query.</li>
+          <li>In the curated schema, create <code>CUSTOMER_SUMMARY</code> with the number of customers and the average account balance per market segment, and keep it permanent.</li>
+          <li>Create a secure view over the summary that hides any segment with fewer than 100 customers, and prove that it is secure.</li>
+          <li>Write one query that lists every table in both schemas with its kind and retention, then the clean-up statements.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="part" id="m12-solution" aria-labelledby="m12-sol-t">
+      <div class="part-head">
+        <h3 id="m12-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m12_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+CREATE WAREHOUSE IF NOT EXISTS M12_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+USE WAREHOUSE M12_WH;
+
+-- Task 1: two schemas
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE OR REPLACE TRANSIENT SCHEMA COURSE_DB.M12_LANDING;
+CREATE OR REPLACE SCHEMA           COURSE_DB.M12_CURATED;
+
+-- Task 2: landing table, transient by inheritance
+CREATE OR REPLACE TABLE COURSE_DB.M12_LANDING.RAW_CUSTOMERS AS
+SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER;
+
+SHOW TABLES IN SCHEMA COURSE_DB.M12_LANDING;
+SELECT "name", "kind" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));       -- TRANSIENT
+
+-- Task 3: no Time Travel on the landing table
+ALTER TABLE COURSE_DB.M12_LANDING.RAW_CUSTOMERS SET DATA_RETENTION_TIME_IN_DAYS = 0;
+SHOW TABLES IN SCHEMA COURSE_DB.M12_LANDING;
+SELECT "name", "retention_time" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));   -- 0
+
+-- Task 4: permanent summary
+CREATE OR REPLACE TABLE COURSE_DB.M12_CURATED.CUSTOMER_SUMMARY AS
+SELECT c_mktsegment            AS segment,
+       COUNT(*)                AS customers,
+       ROUND(AVG(c_acctbal), 2) AS avg_balance
+FROM   COURSE_DB.M12_LANDING.RAW_CUSTOMERS
+GROUP BY c_mktsegment;
+
+-- Task 5: secure view that hides small segments
+CREATE OR REPLACE SECURE VIEW COURSE_DB.M12_CURATED.V_CUSTOMER_SUMMARY AS
+SELECT segment, customers, avg_balance
+FROM   COURSE_DB.M12_CURATED.CUSTOMER_SUMMARY
+WHERE  customers &gt;= 100;
+
+SHOW VIEWS LIKE 'V_CUSTOMER_SUMMARY' IN SCHEMA COURSE_DB.M12_CURATED;
+SELECT "name", "is_secure" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));        -- true
+
+-- Task 6: inventory of both schemas, then clean up
+SELECT table_schema, table_name, table_type, is_transient, retention_time
+FROM   COURSE_DB.INFORMATION_SCHEMA.TABLES
+WHERE  table_schema IN ('M12_LANDING', 'M12_CURATED')
+ORDER BY table_schema, table_name;
+
+DROP SCHEMA IF EXISTS COURSE_DB.M12_CURATED;
+DROP SCHEMA IF EXISTS COURSE_DB.M12_LANDING;
+DROP WAREHOUSE IF EXISTS M12_WH;</code></pre>
+          </div>
+          <p><b>Task 2.</b> No keyword is needed because every table in a transient schema is transient. <b>Task 5.</b> All five TPC-H segments have about 30,000 customers each, so the filter hides nothing here. The pattern is what matters. <b>Task 6.</b> The information schema view shows <code>is_transient</code> as YES or NO, which is handy for audits.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="part" id="m12-check" aria-labelledby="m12-check-t">
+      <div class="part-head"><h3 id="m12-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="Transient tables have no Fail-safe, and their Time Travel is limited to 0 or 1 day. Both reduce storage cost, which suits data that can be rebuilt.">
+          <p>Why are transient tables cheaper to keep than permanent ones?</p>
+          <div class="opts">
+            <button type="button">They are compressed more tightly</button>
+            <button type="button">They have no Fail-safe and limited Time Travel</button>
+            <button type="button">They are stored in a different cloud</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="The type is fixed at creation. To change it you create a new table of the type you want, for example with CREATE TABLE AS SELECT or a clone, and drop the old one.">
+          <p>You want an existing permanent table to become transient. What do you do?</p>
+          <div class="opts">
+            <button type="button">ALTER TABLE ... SET TYPE = TRANSIENT</button>
+            <button type="button">Wait for the Fail-safe period to end</button>
+            <button type="button">Create a new transient table from it and drop the old one</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="An external table is read-only and leaves the files in your bucket. Iceberg tables with Snowflake as catalog can be written to, and keep their data in an open format.">
+          <p>Which statement about external tables is true?</p>
+          <div class="opts">
+            <button type="button">They are read-only, and the data stays in your cloud storage</button>
+            <button type="button">They support INSERT and UPDATE</button>
+            <button type="button">They have a 7-day Fail-safe</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Choose permanent, transient or temporary for each layer, and explain the cost trade-off.</li>
+          <li>Use transient schemas and zero retention for staging data.</li>
+          <li>Avoid the temporary table shadowing trap.</li>
+          <li>Explain secure views, external tables and Iceberg tables, and when each fits.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-13.html">Module 13</a>, Snowpark, UDFs and Stored Procedures. We write Python and SQL logic that runs inside Snowflake.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 12.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

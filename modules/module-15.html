@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 15: Pipelines with dbt, Fivetran and Airflow · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="15">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-15" aria-labelledby="m15-title">
+    <div class="m-head">
+      <span class="m-tag">Module 15</span>
+      <h2 id="m15-title">Pipelines with dbt, Fivetran and Airflow</h2>
+      <ul class="m-meta">
+        <li>About 75 minutes</li>
+        <li>You run the Snowflake side in SQL. The dbt and Airflow files are shown for reading</li>
+        <li>Needs <code>ACCOUNTADMIN</code> for the one-time role setup</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m15-intro">1 Introduction</a></li>
+        <li><a href="#m15-setup">2 Data setup</a></li>
+        <li><a href="#m15-walk">3 Walkthrough</a></li>
+        <li><a href="#m15-exercise">4 Exercise</a></li>
+        <li><a href="#m15-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <section class="part" id="m15-intro" aria-labelledby="m15-intro-t">
+      <div class="part-head">
+        <h3 id="m15-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 15. Nobody runs a production warehouse by typing SQL into a worksheet. Data arrives through a loading tool, gets transformed by a modelling tool, and runs on a schedule from an orchestrator. A very common line-up is Fivetran, dbt and Airflow, with Snowflake at the centre.</p>
+      <p class="say">I will not ask you to install those tools here. Instead we do what a Snowflake engineer is responsible for: the roles, warehouses and permissions each tool needs, and the exact SQL they run. When you understand that, the tools stop being magic.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Tool</th><th>Job</th><th>What it does in Snowflake</th></tr></thead>
+          <tbody>
+            <tr><td>Fivetran</td><td>Extract and load</td><td>Creates schemas and tables in a raw database, then merges changes. It adds columns such as <code>_FIVETRAN_SYNCED</code> and <code>_FIVETRAN_DELETED</code>.</td></tr>
+            <tr><td>dbt</td><td>Transform</td><td>Compiles models into <code>CREATE VIEW</code>, <code>CREATE TABLE</code> and <code>MERGE</code> statements and runs them on a warehouse.</td></tr>
+            <tr><td>Airflow</td><td>Orchestrate</td><td>Runs the steps in order on a schedule, retries failures and raises alerts.</td></tr>
+            <tr><td>Git and CI/CD</td><td>Change control</td><td>Reviews code, tests it against a clone, and deploys it.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">The choice you make most often in dbt is how a model is built. Pick one to see the trade-off.</p>
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="pl-mat">dbt materialization</label>
+            <select id="pl-mat">
+              <option value="view">view</option>
+              <option value="table">table</option>
+              <option value="incr">incremental</option>
+              <option value="snap">snapshot</option>
+              <option value="eph">ephemeral</option>
+            </select>
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="pl-head"></span>
+          <span id="pl-detail"></span>
+        </div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>One role per tool.</b> Fivetran should only write to raw. dbt should read raw and write analytics. Neither should be <code>ACCOUNTADMIN</code>. This is Module 8 applied.</li>
+        <li><b>One warehouse per job.</b> Loading, transforming and reporting have different shapes, and separate warehouses give you the cost attribution from Module 11.</li>
+        <li><b>Deletes are the classic trap.</b> Loading tools often mark rows as deleted instead of removing them, and a simple incremental model will not notice. You will see this happen in the walkthrough.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"Walk me through a pipeline you built." Here is the shape of a strong answer: "Fivetran lands source data into a raw database through its own role and warehouse. dbt reads raw through a transformer role, builds staging views, then incremental marts, with unique and not-null tests. Airflow runs source freshness checks, then dbt run, then dbt test, with retries and alerts. Pull requests run against a zero-copy clone of production so tests use real volumes at almost no storage cost."</p>
+      </div>
+    </section>
+
+    <section class="part" id="m15-setup" aria-labelledby="m15-setup-t">
+      <div class="part-head">
+        <h3 id="m15-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">First we create what a data platform team creates on day one: a loader role and a transformer role, a warehouse for each, and two databases, one for raw data and one for models.</p>
+      <div class="code">
+        <div class="code-bar"><span>m15_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+-- One role per tool
+CREATE ROLE IF NOT EXISTS M15_LOADER;        -- what Fivetran would use
+CREATE ROLE IF NOT EXISTS M15_TRANSFORMER;   -- what dbt would use
+
+SET me = CURRENT_USER();
+GRANT ROLE M15_LOADER      TO USER IDENTIFIER($me);
+GRANT ROLE M15_TRANSFORMER TO USER IDENTIFIER($me);
+GRANT ROLE M15_LOADER      TO ROLE SYSADMIN;
+GRANT ROLE M15_TRANSFORMER TO ROLE SYSADMIN;
+
+-- One warehouse per job
+CREATE WAREHOUSE IF NOT EXISTS M15_LOAD_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+CREATE WAREHOUSE IF NOT EXISTS M15_TRANSFORM_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+GRANT USAGE ON WAREHOUSE M15_LOAD_WH      TO ROLE M15_LOADER;
+GRANT USAGE ON WAREHOUSE M15_TRANSFORM_WH TO ROLE M15_TRANSFORMER;
+
+-- Raw data lands here. Models are built here
+CREATE DATABASE IF NOT EXISTS M15_RAW;
+CREATE DATABASE IF NOT EXISTS M15_ANALYTICS;
+
+-- The loader may create schemas in raw. The transformer may only read raw
+GRANT USAGE, CREATE SCHEMA ON DATABASE M15_RAW TO ROLE M15_LOADER;
+GRANT USAGE ON DATABASE M15_RAW                TO ROLE M15_TRANSFORMER;
+GRANT USAGE  ON FUTURE SCHEMAS IN DATABASE M15_RAW TO ROLE M15_TRANSFORMER;
+GRANT SELECT ON FUTURE TABLES  IN DATABASE M15_RAW TO ROLE M15_TRANSFORMER;
+
+-- The transformer owns what it builds in analytics
+GRANT USAGE, CREATE SCHEMA ON DATABASE M15_ANALYTICS TO ROLE M15_TRANSFORMER;
+
+-- In real life you would also give each tool a service user with a key pair, for example:
+-- CREATE USER FIVETRAN_SVC TYPE = SERVICE DEFAULT_ROLE = M15_LOADER RSA_PUBLIC_KEY = '...';
+
+-- Pretend to be Fivetran: land 1000 orders with its housekeeping columns
+USE ROLE M15_LOADER;
+USE WAREHOUSE M15_LOAD_WH;
+CREATE SCHEMA IF NOT EXISTS M15_RAW.ERP;
+
+CREATE OR REPLACE TABLE M15_RAW.ERP.ORDERS AS
+SELECT o_orderkey    AS order_id,
+       o_custkey     AS customer_id,
+       o_orderstatus AS status,
+       o_totalprice  AS total_price,
+       o_orderdate   AS order_date,
+       CURRENT_TIMESTAMP() AS _fivetran_synced,
+       FALSE               AS _fivetran_deleted
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+WHERE  o_orderkey &lt;= 4000;
+
+SELECT COUNT(*) AS orders FROM M15_RAW.ERP.ORDERS;     -- 1000</code></pre>
+      </div>
+      <p class="say">Read the grants once more. The <code>FUTURE</code> grants are what let the transformer see every table the loader creates later, without anyone running a grant by hand. That is how a new Fivetran connector can appear without breaking dbt.</p>
+    </section>
+
+    <section class="part" id="m15-walk" aria-labelledby="m15-walk-t">
+      <div class="part-head">
+        <h3 id="m15-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+
+      <h4><em>Step 1</em>Check the permissions work</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE M15_TRANSFORMER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+
+SELECT COUNT(*) AS visible_orders FROM M15_RAW.ERP.ORDERS;      -- 1000, read works
+
+-- And writing to raw must fail. This statement fails on purpose
+DELETE FROM M15_RAW.ERP.ORDERS WHERE order_id = 1;</code></pre>
+      </div>
+      <p>The read works through the future grant and the delete is refused. This small test is worth running whenever you set up a new tool.</p>
+
+      <h4><em>Step 2</em>A staging model</h4>
+      <p>In a dbt project this model is a file called <code>stg_orders.sql</code>. Notice that it keeps the deleted flag and does not filter on it, and I will explain why in step 4.</p>
+      <div class="code">
+        <div class="code-bar"><span>models/staging/stg_orders.sql (dbt)</span><button type="button" class="copy">Copy</button></div>
+<pre><code>{{ config(materialized='view') }}
+
+select
+    order_id,
+    customer_id,
+    status,
+    total_price,
+    order_date,
+    _fivetran_synced  as loaded_at,
+    _fivetran_deleted as is_deleted
+from {{ source('erp', 'orders') }}</code></pre>
+      </div>
+      <p>When dbt runs it replaces the <code>source()</code> call with the real table name and wraps the query in a create statement. You can do exactly that by hand:</p>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE M15_TRANSFORMER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+CREATE SCHEMA IF NOT EXISTS M15_ANALYTICS.STAGING;
+CREATE SCHEMA IF NOT EXISTS M15_ANALYTICS.MARTS;
+
+CREATE OR REPLACE VIEW M15_ANALYTICS.STAGING.STG_ORDERS AS
+SELECT order_id, customer_id, status, total_price, order_date,
+       _fivetran_synced  AS loaded_at,
+       _fivetran_deleted AS is_deleted
+FROM   M15_RAW.ERP.ORDERS;
+
+SELECT COUNT(*) FROM M15_ANALYTICS.STAGING.STG_ORDERS;          -- 1000</code></pre>
+      </div>
+
+      <h4><em>Step 3</em>The first full build of a mart</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- On its first run, an incremental dbt model builds everything
+CREATE OR REPLACE TABLE M15_ANALYTICS.MARTS.FCT_ORDERS AS
+SELECT order_id, customer_id, status, total_price, order_date, loaded_at
+FROM   M15_ANALYTICS.STAGING.STG_ORDERS
+WHERE  NOT is_deleted;
+
+SELECT COUNT(*) AS rows_in_mart, MAX(loaded_at) AS watermark
+FROM   M15_ANALYTICS.MARTS.FCT_ORDERS;                          -- 1000</code></pre>
+      </div>
+
+      <h4><em>Step 4</em>The source changes overnight</h4>
+      <p>Now we play Fivetran again. Three things happen at the source: some prices change, one order is deleted, and a new order arrives. Fivetran records the delete as a flag and does not remove the row.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE M15_LOADER;
+USE WAREHOUSE M15_LOAD_WH;
+
+-- Three orders get a 10 percent price change
+UPDATE M15_RAW.ERP.ORDERS
+SET    total_price = total_price * 1.10, _fivetran_synced = CURRENT_TIMESTAMP()
+WHERE  order_id IN (1, 2, 3);
+
+-- One order is deleted at the source, shown as a soft delete
+UPDATE M15_RAW.ERP.ORDERS
+SET    _fivetran_deleted = TRUE, _fivetran_synced = CURRENT_TIMESTAMP()
+WHERE  order_id = 7;
+
+-- One new order
+INSERT INTO M15_RAW.ERP.ORDERS
+VALUES (100001, 1, 'O', 12345.67, '1998-08-01', CURRENT_TIMESTAMP(), FALSE);</code></pre>
+      </div>
+
+      <h4><em>Step 5</em>The incremental run</h4>
+      <p>Here is the dbt file, and then the statement it turns into.</p>
+      <div class="code">
+        <div class="code-bar"><span>models/marts/fct_orders.sql (dbt)</span><button type="button" class="copy">Copy</button></div>
+<pre><code>{{ config(materialized='incremental', unique_key='order_id') }}
+
+select order_id, customer_id, status, total_price, order_date, loaded_at
+from {{ ref('stg_orders') }}
+where not is_deleted
+
+{% if is_incremental() %}
+  and loaded_at &gt; (select max(loaded_at) from {{ this }})
+{% endif %}</code></pre>
+      </div>
+      <p>Look at what this file does with the deleted order. It is filtered out of the new batch, so it never reaches the merge, and the old copy stays in the mart forever. Let us run the equivalent of this file and see.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE M15_TRANSFORMER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+
+-- What dbt does for the file above: merge the new batch on the unique key
+MERGE INTO M15_ANALYTICS.MARTS.FCT_ORDERS t
+USING (
+  SELECT order_id, customer_id, status, total_price, order_date, loaded_at
+  FROM   M15_ANALYTICS.STAGING.STG_ORDERS
+  WHERE  NOT is_deleted
+    AND  loaded_at &gt; (SELECT MAX(loaded_at) FROM M15_ANALYTICS.MARTS.FCT_ORDERS)
+) s
+ON t.order_id = s.order_id
+WHEN MATCHED THEN UPDATE SET
+     customer_id = s.customer_id, status = s.status, total_price = s.total_price,
+     order_date = s.order_date, loaded_at = s.loaded_at
+WHEN NOT MATCHED THEN INSERT
+     (order_id, customer_id, status, total_price, order_date, loaded_at)
+     VALUES (s.order_id, s.customer_id, s.status, s.total_price, s.order_date, s.loaded_at);
+
+SELECT COUNT(*) AS rows_in_mart FROM M15_ANALYTICS.MARTS.FCT_ORDERS;   -- 1001, not 1000
+SELECT COUNT(*) AS ghost_rows
+FROM   M15_ANALYTICS.MARTS.FCT_ORDERS
+WHERE  order_id = 7;                                                   -- 1, a deleted order is still here</code></pre>
+      </div>
+      <p>The prices updated and the new order arrived, but order 7 is a ghost. The mart should have 1000 rows: 1000, minus one deleted, plus one new. This is a real bug that has been shipped in real pipelines. Now the fix. Handle the delete flag inside the merge:</p>
+      <div class="code">
+        <div class="code-bar"><span>step_5b.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Rewind: put the mart back to its state before the broken run
+CREATE OR REPLACE TABLE M15_ANALYTICS.MARTS.FCT_ORDERS AS
+SELECT order_id, customer_id, status, total_price, order_date, loaded_at
+FROM   M15_ANALYTICS.STAGING.STG_ORDERS
+WHERE  NOT is_deleted AND order_id &lt;&gt; 100001
+   AND order_id NOT IN (1, 2, 3);
+-- (We skip the changed rows on purpose so the next merge has work to do.)
+
+MERGE INTO M15_ANALYTICS.MARTS.FCT_ORDERS t
+USING (
+  SELECT * FROM M15_ANALYTICS.STAGING.STG_ORDERS
+  WHERE  order_id IN (1, 2, 3, 7, 100001)
+) s
+ON t.order_id = s.order_id
+WHEN MATCHED AND s.is_deleted THEN DELETE
+WHEN MATCHED THEN UPDATE SET
+     customer_id = s.customer_id, status = s.status, total_price = s.total_price,
+     order_date = s.order_date, loaded_at = s.loaded_at
+WHEN NOT MATCHED AND NOT s.is_deleted THEN INSERT
+     (order_id, customer_id, status, total_price, order_date, loaded_at)
+     VALUES (s.order_id, s.customer_id, s.status, s.total_price, s.order_date, s.loaded_at);
+
+SELECT COUNT(*) AS rows_in_mart FROM M15_ANALYTICS.MARTS.FCT_ORDERS;   -- 1000
+SELECT COUNT(*) AS ghost_rows FROM M15_ANALYTICS.MARTS.FCT_ORDERS WHERE order_id = 7;   -- 0</code></pre>
+      </div>
+      <p>I simplified the rewind to keep the demo short, and I restrict the source to the five changed orders where a real model would use the watermark. The lesson is the three-way <code>MERGE</code>: delete when the flag is set, update when matched, insert when new and not deleted. In dbt you would reach for a model that includes the delete flag with a custom incremental strategy, or you would rebuild the table on a schedule. Either way, you must decide on purpose.</p>
+
+      <h4><em>Step 6</em>Tests, the SQL way</h4>
+      <div class="code">
+        <div class="code-bar"><span>models/marts/schema.yml (dbt)</span><button type="button" class="copy">Copy</button></div>
+<pre><code>version: 2
+models:
+  - name: fct_orders
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: total_price
+        tests: [not_null]
+sources:
+  - name: erp
+    database: M15_RAW
+    schema: ERP
+    freshness:
+      warn_after: {count: 12, period: hour}
+    loaded_at_field: _fivetran_synced
+    tables:
+      - name: orders</code></pre>
+      </div>
+      <p>A dbt test is just a query that returns the bad rows. A test passes when it returns none:</p>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- unique: order_id
+SELECT order_id, COUNT(*) AS n
+FROM   M15_ANALYTICS.MARTS.FCT_ORDERS
+GROUP BY order_id
+HAVING COUNT(*) &gt; 1;                      -- expect no rows
+
+-- not_null: total_price
+SELECT * FROM M15_ANALYTICS.MARTS.FCT_ORDERS WHERE total_price IS NULL;   -- expect no rows
+
+-- source freshness: how old is the newest load, in minutes
+SELECT DATEDIFF('minute', MAX(_fivetran_synced), CURRENT_TIMESTAMP()) AS minutes_since_last_load
+FROM   M15_RAW.ERP.ORDERS;</code></pre>
+      </div>
+
+      <h4><em>Step 7</em>The orchestrator</h4>
+      <p>This Airflow file is for reading. It runs three steps in order every day at 05:00, and retries each twice.</p>
+      <div class="code">
+        <div class="code-bar"><span>dags/daily_orders.py (Airflow)</span><button type="button" class="copy">Copy</button></div>
+<pre><code>from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.operators.bash import BashOperator
+
+default_args = {"retries": 2, "retry_delay": timedelta(minutes=5)}
+
+with DAG(
+    dag_id="daily_orders",
+    start_date=datetime(2026, 1, 1),
+    schedule="0 5 * * *",
+    catchup=False,
+    default_args=default_args,
+) as dag:
+    freshness = BashOperator(task_id="dbt_source_freshness",
+                             bash_command="cd /opt/dbt/shop &amp;&amp; dbt source freshness --target prod")
+    run       = BashOperator(task_id="dbt_run",
+                             bash_command="cd /opt/dbt/shop &amp;&amp; dbt run --target prod")
+    test      = BashOperator(task_id="dbt_test",
+                             bash_command="cd /opt/dbt/shop &amp;&amp; dbt test --target prod")
+
+    freshness &gt;&gt; run &gt;&gt; test</code></pre>
+      </div>
+      <p>The line at the bottom is the whole pipeline: freshness, then run, then test. If the freshness check fails, the models never run on stale data. Airflow can also trigger a Fivetran sync first, using the Fivetran provider package, so the schedule follows the load instead of guessing at a time.</p>
+
+      <h4><em>Step 8</em>CI with a clone</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE M15_TRANSFORMER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+
+-- A pull request gets its own copy of production: instant, and no extra storage
+CREATE OR REPLACE SCHEMA M15_ANALYTICS.CI_PR_42 CLONE M15_ANALYTICS.MARTS;
+
+SELECT COUNT(*) FROM M15_ANALYTICS.CI_PR_42.FCT_ORDERS;       -- same as production
+
+-- ...build and test the changed models here, then throw the copy away
+DROP SCHEMA M15_ANALYTICS.CI_PR_42;</code></pre>
+      </div>
+      <p>This is Module 6 earning its place. dbt can use the same idea to defer to production for models you did not change.</p>
+
+      <h4><em>Step 9</em>Git and the Snowflake CLI (read only)</h4>
+      <p>Two more tools you will meet. Snowflake can read a Git repository directly, and the Snowflake CLI lets you run SQL and manage objects from a terminal or a CI job. These need a real repository and a configured connection, so I show them without running them.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_9.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Not run in this course: needs your own repository
+-- CREATE OR REPLACE API INTEGRATION GIT_API
+--   API_PROVIDER = git_https_api
+--   API_ALLOWED_PREFIXES = ('https://github.com/my-org')
+--   ENABLED = TRUE;
+--
+-- CREATE OR REPLACE GIT REPOSITORY M15_REPO
+--   API_INTEGRATION = GIT_API
+--   ORIGIN = 'https://github.com/my-org/snowflake-project.git';
+--
+-- ALTER GIT REPOSITORY M15_REPO FETCH;
+-- EXECUTE IMMEDIATE FROM @M15_REPO/branches/main/sql/setup.sql;</code></pre>
+      </div>
+      <div class="code">
+        <div class="code-bar"><span>terminal</span><button type="button" class="copy">Copy</button></div>
+<pre><code>snow connection test
+snow sql -q "select current_role(), current_warehouse()"
+snow sql -f sql/setup.sql</code></pre>
+      </div>
+      <p>A typical deployment job runs a script like <code>setup.sql</code> from the main branch after a pull request is merged, so production changes always come from reviewed code.</p>
+
+      <h4><em>Step 10</em>Clean up</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_10.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+DROP DATABASE  IF EXISTS M15_ANALYTICS;
+DROP DATABASE  IF EXISTS M15_RAW;
+DROP WAREHOUSE IF EXISTS M15_LOAD_WH;
+DROP WAREHOUSE IF EXISTS M15_TRANSFORM_WH;
+DROP ROLE      IF EXISTS M15_LOADER;
+DROP ROLE      IF EXISTS M15_TRANSFORMER;</code></pre>
+      </div>
+    </section>
+
+    <section class="part" id="m15-exercise" aria-labelledby="m15-ex-t">
+      <div class="part-head">
+        <h3 id="m15-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now, I want you to try this exercise. Rebuild the setup if you cleaned it up, run steps 2 to 5b so the mart is in its corrected state, and then continue the story.</p>
+      <div class="task">
+        <h4>The second night</h4>
+        <ol>
+          <li>Create a role <code>M15_REPORTER</code> that can read only the <code>MARTS</code> schema, current and future tables, and uses <code>M15_TRANSFORM_WH</code>. Prove it can read <code>FCT_ORDERS</code> and cannot read the raw table.</li>
+          <li>As the loader, simulate a second batch: change the price of orders 33 to 37, soft-delete orders 38 and 39, and insert two new orders, 100002 and 100003.</li>
+          <li>As the transformer, apply the batch with the three-way <code>MERGE</code>, this time using the watermark to select only the new rows from staging. Check that the row count is correct.</li>
+          <li>Write a freshness check that returns <code>STALE</code> when the newest load in raw is more than 60 minutes old, and <code>FRESH</code> otherwise.</li>
+          <li>Write a test query that fails when any mart row has a price of zero or less, or an order date in the future.</li>
+          <li>Make a CI clone of the mart, drop it, and write the full clean-up.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="part" id="m15-solution" aria-labelledby="m15-sol-t">
+      <div class="part-head">
+        <h3 id="m15-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m15_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Task 1: a read-only reporting role
+USE ROLE ACCOUNTADMIN;
+CREATE ROLE IF NOT EXISTS M15_REPORTER;
+SET me = CURRENT_USER();
+GRANT ROLE M15_REPORTER TO USER IDENTIFIER($me);
+GRANT USAGE ON WAREHOUSE M15_TRANSFORM_WH            TO ROLE M15_REPORTER;
+GRANT USAGE ON DATABASE  M15_ANALYTICS               TO ROLE M15_REPORTER;
+GRANT USAGE ON SCHEMA    M15_ANALYTICS.MARTS         TO ROLE M15_REPORTER;
+GRANT SELECT ON ALL TABLES    IN SCHEMA M15_ANALYTICS.MARTS TO ROLE M15_REPORTER;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA M15_ANALYTICS.MARTS TO ROLE M15_REPORTER;
+
+USE ROLE M15_REPORTER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+SELECT COUNT(*) FROM M15_ANALYTICS.MARTS.FCT_ORDERS;   -- works
+SELECT COUNT(*) FROM M15_RAW.ERP.ORDERS;               -- fails: the role has no access to raw
+
+-- Task 2: the second batch, as the loader
+USE ROLE M15_LOADER;
+USE WAREHOUSE M15_LOAD_WH;
+UPDATE M15_RAW.ERP.ORDERS
+SET    total_price = total_price * 1.10, _fivetran_synced = CURRENT_TIMESTAMP()
+WHERE  order_id BETWEEN 33 AND 37;
+UPDATE M15_RAW.ERP.ORDERS
+SET    _fivetran_deleted = TRUE, _fivetran_synced = CURRENT_TIMESTAMP()
+WHERE  order_id IN (38, 39);
+INSERT INTO M15_RAW.ERP.ORDERS VALUES
+  (100002, 2, 'O', 2000.00, '1998-08-02', CURRENT_TIMESTAMP(), FALSE),
+  (100003, 4, 'F', 3000.00, '1998-08-02', CURRENT_TIMESTAMP(), FALSE);
+
+-- Task 3: incremental three-way merge using the watermark
+USE ROLE M15_TRANSFORMER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+SELECT COUNT(*) AS before_rows FROM M15_ANALYTICS.MARTS.FCT_ORDERS;      -- 1000
+
+MERGE INTO M15_ANALYTICS.MARTS.FCT_ORDERS t
+USING (
+  SELECT * FROM M15_ANALYTICS.STAGING.STG_ORDERS
+  WHERE  loaded_at &gt; (SELECT MAX(loaded_at) FROM M15_ANALYTICS.MARTS.FCT_ORDERS)
+) s
+ON t.order_id = s.order_id
+WHEN MATCHED AND s.is_deleted THEN DELETE
+WHEN MATCHED THEN UPDATE SET
+     customer_id = s.customer_id, status = s.status, total_price = s.total_price,
+     order_date = s.order_date, loaded_at = s.loaded_at
+WHEN NOT MATCHED AND NOT s.is_deleted THEN INSERT
+     (order_id, customer_id, status, total_price, order_date, loaded_at)
+     VALUES (s.order_id, s.customer_id, s.status, s.total_price, s.order_date, s.loaded_at);
+
+SELECT COUNT(*) AS after_rows FROM M15_ANALYTICS.MARTS.FCT_ORDERS;       -- 1000 - 2 + 2 = 1000
+
+-- Task 4: freshness check
+USE ROLE ACCOUNTADMIN;
+SELECT CASE WHEN DATEDIFF('minute', MAX(_fivetran_synced), CURRENT_TIMESTAMP()) &gt; 60
+            THEN 'STALE' ELSE 'FRESH' END AS freshness
+FROM   M15_RAW.ERP.ORDERS;
+
+-- Task 5: a test that returns the bad rows
+SELECT *
+FROM   M15_ANALYTICS.MARTS.FCT_ORDERS
+WHERE  total_price &lt;= 0 OR order_date &gt; CURRENT_DATE();                  -- expect no rows
+
+-- Task 6: CI clone and full clean-up
+USE ROLE M15_TRANSFORMER;
+USE WAREHOUSE M15_TRANSFORM_WH;
+CREATE OR REPLACE SCHEMA M15_ANALYTICS.CI_PR_43 CLONE M15_ANALYTICS.MARTS;
+SELECT COUNT(*) FROM M15_ANALYTICS.CI_PR_43.FCT_ORDERS;
+DROP SCHEMA M15_ANALYTICS.CI_PR_43;
+
+USE ROLE ACCOUNTADMIN;
+DROP DATABASE  IF EXISTS M15_ANALYTICS;
+DROP DATABASE  IF EXISTS M15_RAW;
+DROP WAREHOUSE IF EXISTS M15_LOAD_WH;
+DROP WAREHOUSE IF EXISTS M15_TRANSFORM_WH;
+DROP ROLE      IF EXISTS M15_REPORTER;
+DROP ROLE      IF EXISTS M15_LOADER;
+DROP ROLE      IF EXISTS M15_TRANSFORMER;</code></pre>
+          </div>
+          <p><b>Task 1.</b> The raw read fails because the reporter has no usage on <code>M15_RAW</code>, which is exactly the point of one role per purpose. <b>Task 3.</b> Because the watermark is the latest load time in the mart, and the batch rows were loaded after it, the merge picks up all nine changes: five updates, two deletes and two inserts. If the newest source change were a delete, the mart's watermark would not move, so the same delete would be processed again next time. That is harmless here, because the merge is safe to repeat, which is the property you want from every incremental model.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="part" id="m15-check" aria-labelledby="m15-check-t">
+      <div class="part-head"><h3 id="m15-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="2" data-why="Loading tools commonly mark deleted rows with a flag instead of removing them. An incremental model that only filters them out never tells the mart to remove the old copy, so the merge has to handle the flag.">
+          <p>An incremental dbt model filters out rows where <code>_fivetran_deleted</code> is true. What goes wrong?</p>
+          <div class="opts">
+            <button type="button">New rows are not inserted</button>
+            <button type="button">Updated rows are inserted twice</button>
+            <button type="button">Rows deleted at the source stay in the mart</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="Each tool should have its own role with only the privileges it needs. The loader writes raw, the transformer reads raw and writes analytics.">
+          <p>What is the best way to give Fivetran and dbt access to Snowflake?</p>
+          <div class="opts">
+            <button type="button">A separate role for each tool with only the privileges it needs</button>
+            <button type="button">One shared ACCOUNTADMIN user</button>
+            <button type="button">The same role as the analysts</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="A zero-copy clone of the production schema is instant and adds almost no storage, so a pull request can be tested against real volumes safely.">
+          <p>How can a pull request be tested against production-sized data safely and cheaply?</p>
+          <div class="opts">
+            <button type="button">Copy all tables with INSERT ... SELECT</button>
+            <button type="button">Clone the production schema for the test run</button>
+            <button type="button">Test directly on production tables</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Set up roles, warehouses and future grants for a loader and a transformer.</li>
+          <li>Explain what dbt materializations compile to, and write the incremental merge yourself.</li>
+          <li>Spot and fix the soft-delete trap.</li>
+          <li>Describe an Airflow DAG for freshness, run and test, and a clone-based CI run.</li>
+          <li>Recognize Git integration and the Snowflake CLI.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-16.html">Module 16</a>, Data Quality, Alerts and Observability. We build checks and alerts that tell you when a pipeline goes wrong.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 15.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

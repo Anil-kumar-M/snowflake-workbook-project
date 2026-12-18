@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 3: Virtual Warehouses · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="3">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-3" aria-labelledby="m3-title">
+    <div class="m-head">
+      <span class="m-tag">Module 3</span>
+      <h2 id="m3-title">Virtual Warehouses</h2>
+      <ul class="m-meta">
+        <li>About 50 minutes</li>
+        <li>Uses <code>SNOWFLAKE_SAMPLE_DATA.TPCH_SF10</code>, about 60 million line items</li>
+        <li>Should cost a fraction of a credit if you follow the clean-up</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m3-intro">1 Introduction</a></li>
+        <li><a href="#m3-setup">2 Data setup</a></li>
+        <li><a href="#m3-walk">3 Walkthrough</a></li>
+        <li><a href="#m3-exercise">4 Exercise</a></li>
+        <li><a href="#m3-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m3-intro" aria-labelledby="m3-intro-t">
+      <div class="part-head">
+        <h3 id="m3-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 3. This is the module where the meter runs, so I want you to understand it before you press anything.</p>
+      <p class="say">A virtual warehouse is a named cluster of compute that runs your queries. It stores no data. It can be created, resized, started and stopped in seconds, and you can have as many as you like, all reading the same tables. Every query you run uses exactly one warehouse.</p>
+      <p class="say">Warehouses come in t-shirt sizes, and here is the rule I want you to remember: each size up doubles the compute and doubles the credits per hour. Try it with the meter below. Pick a size, a number of clusters and how long it runs.</p>
+
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="c-size">Warehouse size</label>
+            <select id="c-size">
+              <option value="0">X-Small</option>
+              <option value="1">Small</option>
+              <option value="2" selected>Medium</option>
+              <option value="3">Large</option>
+              <option value="4">X-Large</option>
+              <option value="5">2X-Large</option>
+              <option value="6">3X-Large</option>
+              <option value="7">4X-Large</option>
+            </select>
+          </div>
+          <div>
+            <label for="c-clusters">Clusters running</label>
+            <select id="c-clusters">
+              <option value="1" selected>1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </div>
+          <div>
+            <label for="c-min">Time running: <span id="c-min-out">60 min</span></label>
+            <input type="range" id="c-min" min="1" max="480" value="60">
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="c-credits">4 credits</span>
+          <span id="c-detail"></span>
+        </div>
+        <div class="ladder" id="c-ladder" aria-label="Credits per hour by size, drawn to scale"></div>
+      </div>
+
+      <h4>Scaling up and scaling out</h4>
+      <p class="say">There are two ways to give a workload more power, and people mix them up constantly. Scaling up makes one warehouse bigger. Scaling out adds more copies of the same warehouse, called clusters, so more queries can run at the same time.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>Scale up</th><th>Scale out</th></tr></thead>
+          <tbody>
+            <tr><td>What changes</td><td>The size of the warehouse</td><td>The number of clusters, with a minimum and a maximum</td></tr>
+            <tr><td>Helps with</td><td>One big or complex query that is slow</td><td>Many users or jobs queuing at the same time</td></tr>
+            <tr><td>Edition</td><td>All editions</td><td>Enterprise edition or higher</td></tr>
+            <tr><td>How you do it</td><td><code>WAREHOUSE_SIZE</code></td><td><code>MIN_CLUSTER_COUNT</code> and <code>MAX_CLUSTER_COUNT</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Auto-suspend and auto-resume</h4>
+      <p class="say">Two settings keep your bill honest. Auto-suspend stops the warehouse after it has been idle for a number of seconds. Auto-resume starts it again the moment a query arrives. Together they mean nobody has to remember to switch anything off.</p>
+      <p class="say">Know two details. Billing is per second, but every time a warehouse starts you pay for at least 60 seconds. And when a warehouse suspends, it loses the copy of your data that it had cached on its local disks, so the next queries start cold. When you create a warehouse in SQL, the default idle time is 600 seconds, which is generous for most work.</p>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Right-sizing is the biggest cost lever you have.</b> Compute is usually the largest part of a Snowflake bill, and size and idle time decide most of it.</li>
+        <li><b>One warehouse per workload.</b> Teams typically keep separate warehouses for loading, transformation, BI and data science, so one group cannot slow down another and each cost can be traced.</li>
+        <li><b>Bigger is not always more expensive.</b> If a query runs about twice as fast on a warehouse twice the size, it uses about the same credits and you get your answer sooner. We will test that idea.</li>
+        <li><b>Guardrails prevent surprises.</b> Timeouts and resource monitors stop a runaway query from burning credits overnight. We add timeouts here and monitors in Module 11.</li>
+      </ul>
+
+      <p class="say">When someone brings me a performance problem, I look at the symptom first.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>What you see</th><th>What I reach for</th></tr></thead>
+          <tbody>
+            <tr><td>One heavy query is slow, and it runs alone</td><td>Scale up</td></tr>
+            <tr><td>Queries wait in a queue at peak times</td><td>Scale out with a multi-cluster warehouse</td></tr>
+            <tr><td>Credits are used while nobody is working</td><td>Lower <code>AUTO_SUSPEND</code></td></tr>
+            <tr><td>One query runs far longer than it should</td><td>Set a statement timeout, then investigate the query</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"What is the difference between scaling up and scaling out?" Here is my answer: "Scaling up means resizing a warehouse to a larger size, which helps a single complex query finish faster. Scaling out means a multi-cluster warehouse that adds clusters when queries start queuing, which helps concurrency rather than the speed of one query. I use auto-suspend and auto-resume so I only pay while work is running."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m3-setup" aria-labelledby="m3-setup-t">
+      <div class="part-head">
+        <h3 id="m3-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We need a query heavy enough to show the difference between sizes, and the <code>TPCH_SF10</code> sample schema gives us one. Its largest table has about 60 million rows. We create two warehouses of different sizes and a view that holds our test query. Creating them costs nothing, because they start suspended.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m3_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M3_WAREHOUSES;
+USE SCHEMA COURSE_DB.M3_WAREHOUSES;
+
+-- Two warehouses that differ only in size
+CREATE WAREHOUSE IF NOT EXISTS M3_XS_WH
+  WAREHOUSE_SIZE      = 'XSMALL'
+  AUTO_SUSPEND        = 60
+  AUTO_RESUME         = TRUE
+  INITIALLY_SUSPENDED = TRUE
+  COMMENT             = 'Module 3: extra small';
+
+CREATE WAREHOUSE IF NOT EXISTS M3_M_WH
+  WAREHOUSE_SIZE      = 'MEDIUM'
+  AUTO_SUSPEND        = 60
+  AUTO_RESUME         = TRUE
+  INITIALLY_SUSPENDED = TRUE
+  COMMENT             = 'Module 3: medium';
+
+-- Our test workload: a summary over every shipped line item up to late 1998
+-- A view only stores the query text, so creating it uses no compute
+CREATE OR REPLACE VIEW V_PRICING_SUMMARY AS
+SELECT l_returnflag,
+       l_linestatus,
+       SUM(l_quantity)                          AS sum_qty,
+       SUM(l_extendedprice)                     AS sum_base_price,
+       SUM(l_extendedprice * (1 - l_discount))  AS sum_disc_price,
+       AVG(l_quantity)                          AS avg_qty,
+       COUNT(*)                                 AS count_order
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF10.LINEITEM
+WHERE  l_shipdate &lt;= DATEADD(day, -90, '1998-12-01'::DATE)
+GROUP BY l_returnflag, l_linestatus;
+
+-- Check that both warehouses exist and are suspended
+SHOW WAREHOUSES LIKE 'M3%';</code></pre>
+      </div>
+      <p class="say">Both warehouses should show a state of <code>SUSPENDED</code>. Nothing is running and nothing is billing.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m3-walk" aria-labelledby="m3-walk-t">
+      <div class="part-head">
+        <h3 id="m3-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">Run the steps in order in a single worksheet. I will point out each moment where the meter starts or stops.</p>
+
+      <h4><em>Step 1</em>Inspect your warehouses</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SHOW WAREHOUSES LIKE 'M3%';
+
+-- Keep only the columns we care about (run straight after the SHOW)
+SELECT "name", "size", "state", "auto_suspend", "auto_resume",
+       "min_cluster_count", "max_cluster_count"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "name";</code></pre>
+      </div>
+      <p>Each warehouse has one cluster for now, because the minimum and maximum cluster counts are both 1. Remember that <code>AUTO_SUSPEND</code> is measured in seconds.</p>
+
+      <h4><em>Step 2</em>Watch auto-resume and auto-suspend</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Keep the result cache off for the rest of this module so every query uses compute
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+SHOW WAREHOUSES LIKE 'M3_XS_WH';          -- state: SUSPENDED
+
+USE WAREHOUSE M3_XS_WH;                   -- choosing a warehouse does not start it
+
+SELECT SUM(o_totalprice) AS total_price   -- this scans a table, so it needs compute
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF10.ORDERS;
+
+SHOW WAREHOUSES LIKE 'M3_XS_WH';          -- state: STARTED, auto-resume did that for you
+
+-- Now wait about 90 seconds without running anything on it, then run:
+SHOW WAREHOUSES LIKE 'M3_XS_WH';          -- state: SUSPENDED, auto-suspend did that</code></pre>
+      </div>
+      <p>The <code>SHOW</code> command never wakes a warehouse, so you can check as often as you like. Notice that you did not issue a single start or stop command. That is the habit I want you to build.</p>
+
+      <h4><em>Step 3</em>Scale up and compare</h4>
+      <p>Now the experiment. We run the same query three times: twice on the extra small warehouse and once on the medium.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Run 1: extra small, with nothing cached on its disks yet
+USE WAREHOUSE M3_XS_WH;
+SELECT * FROM V_PRICING_SUMMARY;
+
+-- Run 2: same warehouse, same query. The data it read is now cached locally
+SELECT * FROM V_PRICING_SUMMARY;
+
+-- Run 3: medium, which is four times the compute, and cold again
+USE WAREHOUSE M3_M_WH;
+SELECT * FROM V_PRICING_SUMMARY;
+
+-- Compare the three runs
+SELECT warehouse_name,
+       warehouse_size,
+       total_elapsed_time / 1000      AS seconds,
+       bytes_scanned,
+       percentage_scanned_from_cache
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 20))
+WHERE  query_text ILIKE '%V_PRICING_SUMMARY%'
+  AND  query_text NOT ILIKE '%query_history%'
+ORDER BY start_time;</code></pre>
+      </div>
+      <p>Read the table from top to bottom. Run 2 should beat run 1 on the same warehouse, and <code>percentage_scanned_from_cache</code> should explain why. That is the warehouse cache at work. Run 3 should beat run 1 because the medium warehouse has more nodes scanning in parallel. Do not expect exactly four times faster, since start-up work and small queries do not scale in a straight line.</p>
+
+      <h4><em>Step 4</em>Resize a warehouse in place</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Scale up: the change applies to queries that start after this statement
+ALTER WAREHOUSE M3_XS_WH SET WAREHOUSE_SIZE = 'SMALL';
+SHOW WAREHOUSES LIKE 'M3_XS_WH';
+
+-- Scale back down when you are done. Resizing is cheap and reversible
+ALTER WAREHOUSE M3_XS_WH SET WAREHOUSE_SIZE = 'XSMALL';</code></pre>
+      </div>
+      <p>Queries that are already running finish on the old size. This is why teams often resize up before a heavy nightly job and back down afterwards.</p>
+
+      <h4><em>Step 5</em>Scale out with a multi-cluster warehouse</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Needs Enterprise edition or higher. If you get an edition error, skip this step.
+CREATE WAREHOUSE IF NOT EXISTS M3_MULTI_WH
+  WAREHOUSE_SIZE      = 'XSMALL'
+  MIN_CLUSTER_COUNT   = 1          -- always at least one cluster when running
+  MAX_CLUSTER_COUNT   = 3          -- add up to two more when queries queue
+  SCALING_POLICY      = 'STANDARD' -- start extra clusters quickly to avoid waiting
+  AUTO_SUSPEND        = 60
+  AUTO_RESUME         = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+
+SHOW WAREHOUSES LIKE 'M3_MULTI_WH';</code></pre>
+      </div>
+      <p>Snowflake now adds a cluster when queries begin to queue, and removes it when the pressure goes away. Each running cluster is billed like a warehouse of that size, so three clusters of extra small cost three credits per hour while all of them run. The <code>STANDARD</code> policy favors short waits. The <code>ECONOMY</code> policy favors keeping clusters busy and only starts another one when there is enough work to keep it going.</p>
+
+      <h4><em>Step 6</em>Add guardrails</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">ALTER WAREHOUSE M3_XS_WH SET
+  AUTO_SUSPEND                       = 60    -- seconds idle before suspending
+  STATEMENT_TIMEOUT_IN_SECONDS       = 600   -- cancel any query running longer than 10 minutes
+  STATEMENT_QUEUED_TIMEOUT_IN_SECONDS = 120; -- cancel a query that waits more than 2 minutes in the queue</code></pre>
+      </div>
+      <p>A statement timeout is the cheapest insurance in Snowflake. One forgotten cross join on a large warehouse can use a surprising amount of credit before anyone notices.</p>
+
+      <h4><em>Step 7</em>See the credits, then clean up</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Metering data lives in a shared SNOWFLAKE database that only admin roles can read by default
+USE ROLE ACCOUNTADMIN;
+
+SELECT warehouse_name,
+       ROUND(SUM(credits_used), 4) AS credits
+FROM   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE  start_time &gt;= DATEADD(day, -1, CURRENT_TIMESTAMP())
+  AND  warehouse_name LIKE 'M3%'
+GROUP BY warehouse_name
+ORDER BY credits DESC;
+
+USE ROLE SYSADMIN;
+
+-- Stop any warehouse that is still running. An error saying it is already suspended is fine
+ALTER WAREHOUSE M3_XS_WH SUSPEND;
+ALTER WAREHOUSE M3_M_WH  SUSPEND;</code></pre>
+      </div>
+      <p>This usage view can lag by a few hours, so your latest runs may not appear yet. Check again later. We build proper cost monitoring in Module 11. For now, the thing to notice is how small the numbers are when auto-suspend is doing its job.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m3-exercise" aria-labelledby="m3-ex-t">
+      <div class="part-head">
+        <h3 id="m3-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now I want you to run your own experiment. Use the <code>V_PRICING_SUMMARY</code> view from the setup.</p>
+      <div class="task">
+        <h4>Size it, scale it, cost it</h4>
+        <ol>
+          <li>Create a warehouse called <code>M3_EX_WH</code>: size small, suspended at creation, auto-suspend after 30 seconds, auto-resume on, and a statement timeout of 300 seconds.</li>
+          <li>With the result cache off, run <code>V_PRICING_SUMMARY</code> twice on it. Resize the warehouse to large and run it a third time. Then write one history query that shows the size, elapsed seconds and percentage scanned from cache for the three runs.</li>
+          <li>A team runs a medium warehouse for 3 hours a day. Another team runs a small warehouse for 6 hours a day. Write a query that works out the daily credits for each. Which team spends more?</li>
+          <li>It is 9 a.m. and fifty analysts open the same dashboard at once. The queries are queuing on <code>M3_M_WH</code>. Write the statement that lets it grow to four clusters, and say whether you scaled up or out.</li>
+          <li>Drop <code>M3_EX_WH</code> so nothing is left running.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m3-solution" aria-labelledby="m3-sol-t">
+      <div class="part-head">
+        <h3 id="m3-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Run your own version first, then open mine and compare the numbers you saw.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m3_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M3_WAREHOUSES;
+
+-- Task 1
+CREATE WAREHOUSE IF NOT EXISTS M3_EX_WH
+  WAREHOUSE_SIZE               = 'SMALL'
+  INITIALLY_SUSPENDED          = TRUE
+  AUTO_SUSPEND                 = 30
+  AUTO_RESUME                  = TRUE
+  STATEMENT_TIMEOUT_IN_SECONDS = 300;
+
+-- Task 2
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+USE WAREHOUSE M3_EX_WH;
+
+SELECT * FROM V_PRICING_SUMMARY;     -- run 1, cold
+SELECT * FROM V_PRICING_SUMMARY;     -- run 2, warm
+
+ALTER WAREHOUSE M3_EX_WH SET WAREHOUSE_SIZE = 'LARGE';
+SELECT * FROM V_PRICING_SUMMARY;     -- run 3, large and cold
+
+SELECT warehouse_size,
+       total_elapsed_time / 1000      AS seconds,
+       percentage_scanned_from_cache
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 20))
+WHERE  query_text ILIKE '%V_PRICING_SUMMARY%'
+  AND  query_text NOT ILIKE '%query_history%'
+ORDER BY start_time;
+
+-- Task 3: credits per hour is 4 for medium and 2 for small
+SELECT 4 * 3 AS medium_credits_per_day,
+       2 * 6 AS small_credits_per_day;
+
+-- Task 4: scale out, so the same dashboard can run on more clusters
+ALTER WAREHOUSE M3_M_WH SET
+  MIN_CLUSTER_COUNT = 1
+  MAX_CLUSTER_COUNT = 4
+  SCALING_POLICY    = 'STANDARD';
+
+-- Task 5
+DROP WAREHOUSE IF EXISTS M3_EX_WH;</code></pre>
+          </div>
+          <p><b>Task 2.</b> Expect run 2 to be faster than run 1, with a higher cache percentage, and run 3 to be the quickest or close to it. If run 3 on the large warehouse is not dramatically faster, that is normal. This query is not huge, so extra nodes eventually stop helping. Finding that point is exactly how you right-size.</p>
+          <p><b>Task 3.</b> Both teams use 12 credits a day. A medium costs twice as much per hour as a small, but the team using it runs for half as long. The real question is whether the larger warehouse finishes the same work in half the time. If it does, you got your answers sooner for free.</p>
+          <p><b>Task 4.</b> This is scaling out. Fifty people running ordinary queries is a concurrency problem, not a speed problem. A bigger warehouse would help each query a little but would not stop them waiting for each other. It also needs Enterprise edition or higher.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m3-check" aria-labelledby="m3-check-t">
+      <div class="part-head"><h3 id="m3-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="2" data-why="Queuing means too many queries at once. Adding clusters (scaling out) lets them run side by side. A bigger size helps one query, not concurrency.">
+          <p>Individual queries run fine, but at 9 a.m. dozens of them wait in a queue. What is the best fix?</p>
+          <div class="opts">
+            <button type="button">Resize to a larger warehouse</button>
+            <button type="button">Lower the auto-suspend time</button>
+            <button type="button">Allow more clusters with a multi-cluster warehouse</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Each size up doubles the compute and doubles the credits per hour, so a Large uses 8 credits an hour and an X-Large uses 16.">
+          <p>What happens to the credits per hour each time you go up one warehouse size?</p>
+          <div class="opts">
+            <button type="button">It rises by one credit</button>
+            <button type="button">It doubles</button>
+            <button type="button">It stays the same</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Your tables live in the storage layer and are never affected. The local data cache on the warehouse is dropped, so the first queries after a restart read from storage again.">
+          <p>What does a warehouse lose when it suspends?</p>
+          <div class="opts">
+            <button type="button">The tables it has queried</button>
+            <button type="button">The data it cached on its local disks</button>
+            <button type="button">The 24-hour result cache</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain virtual warehouse sizes and how credits scale with them.</li>
+          <li>Choose between scaling up and scaling out from the symptom.</li>
+          <li>Set auto-suspend, auto-resume and timeouts as guardrails.</li>
+          <li>Compare runs in query history and explain the effect of the warehouse cache.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-4.html">Module 4</a>, Data Loading and Unloading. We put our own files into Snowflake with stages, <code>COPY INTO</code> and Snowpipe.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 3.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

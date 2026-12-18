@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 1: Introduction to Snowflake · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="1">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-1" aria-labelledby="m1-title">
+    <div class="m-head">
+      <span class="m-tag">Module 1</span>
+      <h2 id="m1-title">Introduction to Snowflake</h2>
+      <ul class="m-meta">
+        <li>About 45 minutes</li>
+        <li>Uses <code>SNOWFLAKE_SAMPLE_DATA.TPCH_SF1</code></li>
+        <li>Extra-small warehouse, a few seconds of compute</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m1-intro">1 Introduction</a></li>
+        <li><a href="#m1-setup">2 Data setup</a></li>
+        <li><a href="#m1-walk">3 Walkthrough</a></li>
+        <li><a href="#m1-exercise">4 Exercise</a></li>
+        <li><a href="#m1-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m1-intro" aria-labelledby="m1-intro-t">
+      <div class="part-head">
+        <h3 id="m1-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 1. Before we type any SQL, I want you to carry one picture in your head, because every other module builds on it.</p>
+      <p class="say">Traditional data warehouses tie storage and compute together. When finance runs month-end reports, the dashboards slow down, and the usual fix is to buy a bigger machine that sits idle all night. Snowflake was built to remove that trade-off. It splits the platform into three layers, and each one scales on its own.</p>
+      <p class="say">Tap each layer below. I want you to be able to explain all three without looking.</p>
+
+      <div class="explore">
+        <div class="stack" role="group" aria-label="Snowflake layers">
+          <button type="button" class="layer" data-l="0" aria-pressed="true"><b>Cloud Services</b><span>The brain</span></button>
+          <button type="button" class="layer" data-l="1" aria-pressed="false"><b>Compute</b><span>The muscle: virtual warehouses</span></button>
+          <button type="button" class="layer" data-l="2" aria-pressed="false"><b>Storage</b><span>The memory: your data</span></button>
+        </div>
+        <div class="detail" id="layer-detail" aria-live="polite"></div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Workloads stop fighting.</b> Your ETL job, your BI dashboards and your data scientists can each use their own warehouse against the same single copy of the data.</li>
+        <li><b>You pay for what runs.</b> A suspended warehouse uses no compute credits, so a team that works nine to five does not pay for midnight.</li>
+        <li><b>Less tuning homework.</b> There are no indexes to build and no files to compact. Snowflake organizes storage for you, and we look at how in Module 10.</li>
+        <li><b>One platform, three clouds.</b> The same SQL and the same architecture run on AWS, Microsoft Azure and Google Cloud.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>You will be asked to describe the architecture in half a minute. Here is how I say it: "Snowflake is a cloud data platform with a multi-cluster, shared-data architecture. Data lives once in a central storage layer, queries run on independent compute clusters called virtual warehouses, and a cloud services layer handles metadata, security and optimization. Because storage and compute scale separately, different workloads can run on separate warehouses against the same data."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m1-setup" aria-labelledby="m1-setup-t">
+      <div class="part-head">
+        <h3 id="m1-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">Let's build our workspace. Sign in, open a new SQL worksheet in Snowsight (we tour the interface properly in Module 2) and paste the script below. Run it all at once, or one statement at a time if you prefer to watch each result.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m1_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Build things as SYSADMIN, the role meant for creating databases and warehouses
+USE ROLE SYSADMIN;
+
+-- 1. Our compute: a tiny warehouse that suspends itself after 60 seconds idle
+CREATE WAREHOUSE IF NOT EXISTS LEARN_WH
+  WAREHOUSE_SIZE      = 'XSMALL'
+  AUTO_SUSPEND        = 60
+  AUTO_RESUME         = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+
+-- 2. Our storage: a database and a schema just for this module
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M1_ARCHITECTURE;
+
+-- 3. Tell the session where to work
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M1_ARCHITECTURE;
+
+-- 4. Copy two sample tables into our own schema (150,000 customers, 1.5 million orders)
+CREATE OR REPLACE TABLE CUSTOMERS AS
+  SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER;
+
+CREATE OR REPLACE TABLE ORDERS AS
+  SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;
+
+-- 5. Check that the copies landed
+SELECT COUNT(*) AS customers FROM CUSTOMERS;
+SELECT COUNT(*) AS orders    FROM ORDERS;</code></pre>
+      </div>
+
+      <div class="note">
+        <b class="lbl">If the sample database is missing</b>
+        <p>Most accounts already have <code>SNOWFLAKE_SAMPLE_DATA</code>. If step 4 says it does not exist, run this once as an account administrator, then repeat the script.</p>
+      </div>
+      <div class="code">
+        <div class="code-bar"><span>only_if_missing.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+CREATE DATABASE IF NOT EXISTS SNOWFLAKE_SAMPLE_DATA FROM SHARE SFC_SAMPLES.SAMPLE_DATA;
+GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE_SAMPLE_DATA TO ROLE PUBLIC;</code></pre>
+      </div>
+      <p class="say">Notice that the first query takes a moment longer than the rest. Your warehouse started suspended, and Snowflake resumed it the instant you needed it. We will come back to that in Module 3.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m1-walk" aria-labelledby="m1-walk-t">
+      <div class="part-head">
+        <h3 id="m1-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">Now we go layer by layer and watch each one do its job. Run each block with me and read the output before moving on.</p>
+
+      <h4><em>Step 1</em>Find out where you are</h4>
+      <p>Every query you run happens inside a session with a role, a warehouse, a database and a schema. Let's ask Snowflake what yours are.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Context functions return facts about your current session
+SELECT
+  CURRENT_ACCOUNT()   AS account_id,         -- your account's identifier
+  CURRENT_REGION()    AS cloud_region,       -- cloud provider and region, such as AWS_US_WEST_2
+  CURRENT_ROLE()      AS my_role,            -- the role whose privileges you are using
+  CURRENT_WAREHOUSE() AS my_warehouse,       -- the compute that will run your queries
+  CURRENT_DATABASE()  AS my_database,        -- default database for unqualified names
+  CURRENT_SCHEMA()    AS my_schema,          -- default schema for unqualified names
+  CURRENT_VERSION()   AS snowflake_version;  -- the release you are running</code></pre>
+      </div>
+      <p>You should see <code>SYSADMIN</code>, <code>LEARN_WH</code>, <code>COURSE_DB</code> and <code>M1_ARCHITECTURE</code>. The region tells you which cloud your data physically lives in.</p>
+
+      <h4><em>Step 2</em>Meet the storage layer</h4>
+      <p>Your two tables are now stored in Snowflake's storage layer. Let's see how much space they take.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- SHOW is a metadata command, so cloud services answers it without touching a warehouse
+SHOW TABLES IN SCHEMA COURSE_DB.M1_ARCHITECTURE;
+
+-- INFORMATION_SCHEMA is a set of views Snowflake creates inside every database
+SELECT table_name,
+       row_count,
+       ROUND(bytes / 1024 / 1024, 1) AS size_mb   -- bytes are compressed bytes on storage
+FROM   COURSE_DB.INFORMATION_SCHEMA.TABLES
+WHERE  table_schema = 'M1_ARCHITECTURE'
+ORDER BY bytes DESC;</code></pre>
+      </div>
+      <p>Look at <code>size_mb</code>. Snowflake stores data in a compressed, columnar format, so 1.5 million orders take far less space than the same rows in a plain text file. You never managed a single file to get that.</p>
+
+      <h4><em>Step 3</em>Put the compute layer to work</h4>
+      <p>This query has to read the table, group it and sort the result. That is real work, and your warehouse does it.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Count orders and average the price for each priority level
+SELECT o_orderpriority,
+       COUNT(*)                     AS orders,
+       ROUND(AVG(o_totalprice), 2)  AS avg_price
+FROM   ORDERS
+GROUP BY o_orderpriority
+ORDER BY o_orderpriority;</code></pre>
+      </div>
+      <p>Now run the exact same statement a second time and watch the timing. The second answer comes back almost instantly. Snowflake kept the first result and returned it without using the warehouse at all. This is the result cache. It lasts 24 hours and is only reused while the underlying data has not changed.</p>
+      <div class="note">
+        <b class="lbl">Tip</b>
+        <p>If your first run was already instant, the same text was run earlier in your account. Change a literal or add a column to the select list so Snowflake treats it as a new query.</p>
+      </div>
+
+      <h4><em>Step 4</em>Prove it with query history</h4>
+      <p>Don't take my word for it. Snowflake records every query, so we can compare the two runs.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- The last 10 queries from this session, newest first
+SELECT query_id,
+       LEFT(query_text, 60)           AS query_start,
+       warehouse_name,
+       total_elapsed_time / 1000      AS seconds,        -- milliseconds to seconds
+       bytes_scanned,                                     -- data read from storage or cache
+       percentage_scanned_from_cache                      -- share served from the warehouse's local cache
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+ORDER BY start_time DESC;</code></pre>
+      </div>
+      <p>Find the two runs of the priority query. The second should show a much shorter time and typically zero bytes scanned. For a deeper look, open Query History in Snowsight (under Monitoring or Activity, depending on your version), click the query and open its Query Profile.</p>
+
+      <h4><em>Step 5</em>See cloud services answer on its own</h4>
+      <p>Some questions do not need compute at all, because Snowflake already knows the answer from its metadata.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A plain row count is usually answered straight from table metadata
+SELECT COUNT(*) FROM ORDERS;
+
+-- So are the smallest and largest values of a column
+SELECT MIN(o_orderdate) AS first_order,
+       MAX(o_orderdate) AS last_order
+FROM   ORDERS;</code></pre>
+      </div>
+      <p>Open the Query Profile for either one and look for a node called Metadata-based Result. That is the cloud services layer doing the job, which is why these queries return so fast.</p>
+
+      <h4><em>Step 6</em>Be a good citizen: suspend the warehouse</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Stop the compute meter now instead of waiting for the 60-second timer
+ALTER WAREHOUSE LEARN_WH SUSPEND;</code></pre>
+      </div>
+      <p>If Snowflake replies that the warehouse is already suspended, even better. Your data is still safe in the storage layer and costs you nothing in compute.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m1-exercise" aria-labelledby="m1-ex-t">
+      <div class="part-head">
+        <h3 id="m1-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now I want you to try this on your own. Use the <code>CUSTOMERS</code> and <code>ORDERS</code> tables in your <code>M1_ARCHITECTURE</code> schema. Give it a real attempt before you open my solution.</p>
+      <div class="task">
+        <h4>Revenue by market segment</h4>
+        <ol>
+          <li>Write one query that joins <code>CUSTOMERS</code> to <code>ORDERS</code> and returns, for each <code>c_mktsegment</code>, the number of orders and the total of <code>o_totalprice</code> for orders placed during 1995. Sort it so the highest revenue is first.</li>
+          <li>Run the query twice. Then find both runs in query history and compare their elapsed time and bytes scanned.</li>
+          <li>Without running a query that scans the table, report the row count and the size in megabytes of <code>ORDERS</code>.</li>
+          <li>Name the layer responsible for each of these: (a) parsing and optimizing your query, (b) reading the data and doing the join, (c) keeping the compressed table on disk.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m1-solution" aria-labelledby="m1-sol-t">
+      <div class="part-head">
+        <h3 id="m1-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Tried it? Good. Open my answer and compare it with yours. Different SQL that returns the same rows is a perfectly good answer.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <h4>Task 1: revenue by segment</h4>
+          <div class="code">
+            <div class="code-bar"><span>solution_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT c.c_mktsegment                AS market_segment,
+       COUNT(*)                      AS order_count,
+       ROUND(SUM(o.o_totalprice), 2) AS total_revenue
+FROM   ORDERS    AS o
+JOIN   CUSTOMERS AS c
+  ON   o.o_custkey = c.c_custkey                -- each order belongs to one customer
+WHERE  o.o_orderdate &gt;= '1995-01-01'            -- a half-open range catches every
+  AND  o.o_orderdate &lt;  '1996-01-01'            -- date in 1995 and nothing from 1996
+GROUP BY c.c_mktsegment
+ORDER BY total_revenue DESC;</code></pre>
+          </div>
+          <p>I used a half-open date range instead of <code>YEAR(o_orderdate) = 1995</code>. It says the same thing and it is friendlier to Snowflake's partition pruning, which you will meet in Module 10.</p>
+
+          <h4>Task 2: compare the two runs</h4>
+          <div class="code">
+            <div class="code-bar"><span>solution_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Run the query from Task 1 once more, then:
+SELECT query_id,
+       LEFT(query_text, 50)      AS query_start,
+       total_elapsed_time / 1000 AS seconds,
+       bytes_scanned
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 20))
+WHERE  query_text ILIKE '%total_revenue%'
+  AND  query_text NOT ILIKE '%query_history%'   -- hide this lookup itself
+ORDER BY start_time DESC;</code></pre>
+          </div>
+          <p>The first run scanned data on the warehouse. The second was served from the result cache, so you should see a far smaller time and typically zero bytes scanned.</p>
+
+          <h4>Task 3: row count and size without a scan</h4>
+          <div class="code">
+            <div class="code-bar"><span>solution_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT table_name,
+       row_count,
+       ROUND(bytes / 1024 / 1024, 1) AS size_mb
+FROM   COURSE_DB.INFORMATION_SCHEMA.TABLES
+WHERE  table_schema = 'M1_ARCHITECTURE'
+  AND  table_name   = 'ORDERS';</code></pre>
+          </div>
+          <p>The row count should be 1,500,000. These numbers live in metadata, so cloud services reads them directly and there is no table scan.</p>
+
+          <h4>Task 4: which layer?</h4>
+          <ul class="lines">
+            <li><b>(a) Parsing and optimizing the query:</b> Cloud Services.</li>
+            <li><b>(b) Reading data and doing the join:</b> Compute, in your virtual warehouse.</li>
+            <li><b>(c) Keeping the compressed table on disk:</b> Storage.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m1-check" aria-labelledby="m1-check-t">
+      <div class="part-head"><h3 id="m1-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <p class="say">Three questions. Tap an answer and I will tell you straight away.</p>
+      <div class="quiz">
+        <div class="q" data-answer="2" data-why="Cloud services parses your SQL, builds the plan and manages metadata. The warehouse then carries the plan out.">
+          <p>Which layer decides how your query will be executed?</p>
+          <div class="opts">
+            <button type="button">Storage</button>
+            <button type="button">Compute (virtual warehouse)</button>
+            <button type="button">Cloud Services</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Compute is independent of storage, so each workload can have its own warehouse reading the same data.">
+          <p>Your analysts and a nightly ETL job slow each other down. What is the usual Snowflake fix?</p>
+          <div class="opts">
+            <button type="button">Buy more storage</button>
+            <button type="button">Give each workload its own warehouse</button>
+            <button type="button">Split the table in two</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Compute is billed per second while a warehouse runs. A suspended warehouse uses no compute credits, and storage is billed separately.">
+          <p>When does a warehouse use compute credits?</p>
+          <div class="opts">
+            <button type="button">Any time it exists</button>
+            <button type="button">Only while it is running</button>
+            <button type="button">Only when tables are stored</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain the three layers and what each one is responsible for.</li>
+          <li>Build a warehouse, database and schema, and copy data from the sample share.</li>
+          <li>Read query history to tell a real scan from a cached result.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-2.html">Module 2</a>, where we tour Snowsight properly and set up the environment we will use for the rest of the course.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 1.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

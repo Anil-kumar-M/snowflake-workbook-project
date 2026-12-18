@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 14: Cortex AI and Machine Learning · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="14">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-14" aria-labelledby="m14-title">
+    <div class="m-head">
+      <span class="m-tag">Module 14</span>
+      <h2 id="m14-title">Cortex AI and Machine Learning</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Uses a small table of reviews that we create, plus daily revenue from <code>TPCH_SF1</code></li>
+        <li>Availability of models and functions depends on your region and plan</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m14-intro">1 Introduction</a></li>
+        <li><a href="#m14-setup">2 Data setup</a></li>
+        <li><a href="#m14-walk">3 Walkthrough</a></li>
+        <li><a href="#m14-exercise">4 Exercise</a></li>
+        <li><a href="#m14-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <section class="part" id="m14-intro" aria-labelledby="m14-intro-t">
+      <div class="part-head">
+        <h3 id="m14-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 14. So far, Snowflake has answered questions about numbers. Cortex lets it work with language too: score the mood of a review, sort support tickets, summarize a long comment, or ask a language model a question, all from a SQL query. The data stays inside Snowflake, which is the main reason teams choose it over calling an outside AI service.</p>
+      <p class="say">Cortex has two halves. The AI functions work on text and are used row by row. The ML functions learn from a table of history, and the first one we meet is forecasting.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Function</th><th>What it does</th><th>Typical use</th></tr></thead>
+          <tbody>
+            <tr><td><code>SENTIMENT</code></td><td>Scores text from -1 (negative) to 1 (positive)</td><td>Reviews, survey comments</td></tr>
+            <tr><td><code>CLASSIFY_TEXT</code></td><td>Picks one of the categories you provide</td><td>Routing tickets</td></tr>
+            <tr><td><code>SUMMARIZE</code></td><td>Shortens a long text</td><td>Case notes, call transcripts</td></tr>
+            <tr><td><code>TRANSLATE</code></td><td>Translates between languages</td><td>Global support queues</td></tr>
+            <tr><td><code>COMPLETE</code></td><td>Sends a prompt to a language model and returns the answer</td><td>Extraction, rewriting, Q and A</td></tr>
+            <tr><td><code>FORECAST</code></td><td>Predicts future values of a time series</td><td>Demand, revenue</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Choose a business request and see the function I would start with.</p>
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="cx-need">Business request</label>
+            <select id="cx-need">
+              <option value="mood">Are customers happy with us this month?</option>
+              <option value="route">Send each ticket to billing, shipping or product</option>
+              <option value="short">Give managers a two-line version of long notes</option>
+              <option value="extract">Pull the product name and complaint from free text</option>
+              <option value="future">How much revenue should we expect next fortnight?</option>
+            </select>
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="cx-head"></span>
+          <span id="cx-detail"></span>
+        </div>
+      </div>
+
+      <h4>Three habits for AI in SQL</h4>
+      <ul class="why">
+        <li><b>It costs credits per token.</b> Test on <code>LIMIT 20</code>, never on a whole table, and check the usage view before scaling up.</li>
+        <li><b>Output can vary.</b> A language model is not a deterministic function. Validate results, and design the pipeline so a wrong answer is caught.</li>
+        <li><b>Mind the data.</b> Know what is allowed to be sent to a model, and keep the same governance you set up in Module 8 around the source columns.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"How would you use AI inside Snowflake?" Here is my answer: "I use Cortex functions so the data never leaves Snowflake and the existing governance still applies. For text I would use purpose-built functions such as SENTIMENT or CLASSIFY_TEXT where they fit, because they are cheaper and more predictable than a general COMPLETE prompt. I test on a small sample, store results in a table instead of recomputing, and monitor the credits."</p>
+      </div>
+    </section>
+
+    <section class="part" id="m14-setup" aria-labelledby="m14-setup-t">
+      <div class="part-head">
+        <h3 id="m14-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">We need two things: a handful of customer comments for the text functions, and a daily revenue series for forecasting. I write the comments myself so the results are easy to judge.</p>
+      <div class="code">
+        <div class="code-bar"><span>m14_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M14_AI;
+USE SCHEMA COURSE_DB.M14_AI;
+
+CREATE WAREHOUSE IF NOT EXISTS M14_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+USE WAREHOUSE M14_WH;
+
+CREATE OR REPLACE TABLE REVIEWS (id INT, review STRING);
+INSERT INTO REVIEWS VALUES
+ (1, 'The delivery arrived two days early and the packaging was perfect. Very happy.'),
+ (2, 'I was charged twice for the same order and nobody has answered my emails.'),
+ (3, 'The app crashes every time I try to open my order history. Please fix it.'),
+ (4, 'Fine product, nothing special, but the price is fair.'),
+ (5, 'My parcel never arrived and the tracking page has not changed for a week.'),
+ (6, 'Great support team. They fixed my invoice problem in minutes.'),
+ (7, 'The new search feature is confusing and I cannot find my past purchases.'),
+ (8, 'La livraison était rapide et le produit est excellent.');
+
+-- A daily revenue series for 1997, as one clean time series
+CREATE OR REPLACE VIEW DAILY_REVENUE AS
+SELECT o_orderdate::TIMESTAMP_NTZ AS d,
+       SUM(o_totalprice)          AS revenue
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+WHERE  o_orderdate &gt;= '1997-01-01' AND o_orderdate &lt; '1998-01-01'
+GROUP BY o_orderdate;
+
+SELECT COUNT(*) AS reviews FROM REVIEWS;          -- 8
+SELECT COUNT(*) AS days    FROM DAILY_REVENUE;    -- about 365</code></pre>
+      </div>
+      <p class="say">One caution before you start. Cortex needs to be available in your account's region, and your role needs the <code>SNOWFLAKE.CORTEX_USER</code> database role, which is normally granted to everyone through <code>PUBLIC</code>. Trial accounts may restrict some functions. If a statement says a function or model is unavailable, that is an account matter, and you can pick another model name from the documentation and carry on.</p>
+    </section>
+
+    <section class="part" id="m14-walk" aria-labelledby="m14-walk-t">
+      <div class="part-head">
+        <h3 id="m14-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+
+      <h4><em>Step 1</em>Say hello to a model</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT SNOWFLAKE.CORTEX.COMPLETE('llama3.1-8b', 'Reply with exactly five words about data warehouses.') AS answer;</code></pre>
+      </div>
+      <p>This is the simplest call: a model name and a prompt. I chose a small model because it is cheaper. If the name is not available in your region, use any model listed as available for it in the documentation. Run it twice and you may get different wording, which is the variability I warned you about.</p>
+
+      <h4><em>Step 2</em>Score sentiment</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT id,
+       ROUND(SNOWFLAKE.CORTEX.SENTIMENT(review), 2) AS sentiment,
+       review
+FROM   REVIEWS
+ORDER BY sentiment;</code></pre>
+      </div>
+      <p>Expect the double charge and the crashing app near the bottom, and the early delivery near the top. The function returns a number, so you can average it by week, product or region like any other measure. That is why I prefer it to asking a chat model for a mood in words.</p>
+
+      <h4><em>Step 3</em>Classify into your own categories</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT id,
+       SNOWFLAKE.CORTEX.CLASSIFY_TEXT(review, ['billing', 'shipping', 'app', 'praise', 'other']):label::STRING AS category,
+       review
+FROM   REVIEWS
+ORDER BY id;</code></pre>
+      </div>
+      <p>The function returns a small object, and <code>:label</code> picks the winning category out of it, the same path notation you used for JSON in Module 5. Check the borderline rows yourself. Row 4 could reasonably be called <code>other</code> or <code>praise</code>, and your categories shape the answer.</p>
+
+      <h4><em>Step 4</em>Summarize and translate</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT SNOWFLAKE.CORTEX.TRANSLATE(review, 'fr', 'en') AS english
+FROM   REVIEWS
+WHERE  id = 8;
+
+SELECT SNOWFLAKE.CORTEX.SUMMARIZE(LISTAGG(review, ' ') WITHIN GROUP (ORDER BY id)) AS summary
+FROM   REVIEWS
+WHERE  id IN (2, 3, 5, 7);</code></pre>
+      </div>
+      <p>The first call takes the source language, then the target. The second glues four complaints into one text with <code>LISTAGG</code>, then asks for a short summary. This is how you turn many comments into one paragraph a manager will actually read.</p>
+
+      <h4><em>Step 5</em>Extraction with a prompt</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT id,
+       SNOWFLAKE.CORTEX.COMPLETE(
+         'llama3.1-8b',
+         'In at most six words, state the main problem in this customer review. '
+         || 'If there is no problem, answer: none. Review: ' || review
+       ) AS problem
+FROM   REVIEWS
+WHERE  id IN (2, 3, 5, 7);</code></pre>
+      </div>
+      <p>The prompt has three parts: the task, the limit on the answer, and the data. A tight instruction like "at most six words" makes results easier to store and compare. Prompts are the new SQL here, so keep them in version control.</p>
+
+      <h4><em>Step 6</em>Store the results, then watch the cost</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TABLE REVIEWS_SCORED AS
+SELECT id, review,
+       SNOWFLAKE.CORTEX.SENTIMENT(review) AS sentiment
+FROM   REVIEWS;
+
+-- Usage shows up with the usual delay. AI work appears as its own service type
+USE ROLE ACCOUNTADMIN;
+SELECT usage_date, service_type, ROUND(SUM(credits_used), 4) AS credits
+FROM   SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY
+WHERE  usage_date &gt;= DATEADD(day, -7, CURRENT_DATE())
+  AND  service_type ILIKE '%AI%'
+GROUP BY usage_date, service_type
+ORDER BY usage_date DESC;
+USE ROLE SYSADMIN;</code></pre>
+      </div>
+      <p>Saving results in a table means you pay for each review once, and every report reads the stored score. The usage query connects this module to Module 11. If it returns nothing yet, wait a few hours. There is also a dedicated usage view for Cortex functions in the <code>ACCOUNT_USAGE</code> schema, and it is worth finding in the documentation for your account.</p>
+
+      <h4><em>Step 7</em>Forecast revenue</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE SNOWFLAKE.ML.FORECAST REV_MODEL(
+  INPUT_DATA        =&gt; SYSTEM$REFERENCE('VIEW', 'DAILY_REVENUE'),
+  TIMESTAMP_COLNAME =&gt; 'D',
+  TARGET_COLNAME    =&gt; 'REVENUE'
+);
+
+-- Predict the next 14 days
+CALL REV_MODEL!FORECAST(FORECASTING_PERIODS =&gt; 14);
+
+-- Keep the result of the last call in a table
+CREATE OR REPLACE TABLE REVENUE_FORECAST AS
+SELECT * FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+SELECT ts, ROUND(forecast, 0) AS forecast, ROUND(lower_bound, 0) AS low, ROUND(upper_bound, 0) AS high
+FROM   REVENUE_FORECAST
+ORDER BY ts;</code></pre>
+      </div>
+      <p>Training happens when the model is created, using the history in the view. Then <code>!FORECAST</code> asks for future periods and returns a prediction with a lower and upper bound. The band matters as much as the line, because it tells the reader how sure the model is. The series must be evenly spaced, and our daily orders are. Statement details can change between releases, so if a clause is rejected, check the current forecast syntax in the documentation.</p>
+
+      <h4><em>Step 8</em>Clean up</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">DROP SNOWFLAKE.ML.FORECAST IF EXISTS COURSE_DB.M14_AI.REV_MODEL;
+DROP SCHEMA IF EXISTS COURSE_DB.M14_AI;
+DROP WAREHOUSE IF EXISTS M14_WH;</code></pre>
+      </div>
+    </section>
+
+    <section class="part" id="m14-exercise" aria-labelledby="m14-ex-t">
+      <div class="part-head">
+        <h3 id="m14-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now, I want you to try this exercise. You are building a tiny voice-of-the-customer report.</p>
+      <div class="task">
+        <h4>Voice of the customer</h4>
+        <ol>
+          <li>Recreate the setup if needed. Create a table <code>REVIEWS_ENRICHED</code> with each review's id, review, sentiment score and category (billing, shipping, app, praise or other).</li>
+          <li>Add a column <code>mood</code> that says <code>NEGATIVE</code> below -0.3, <code>POSITIVE</code> above 0.3, and <code>NEUTRAL</code> otherwise.</li>
+          <li>Write a summary query that shows, for each category, the number of reviews and the average sentiment, worst category first.</li>
+          <li>Use <code>COMPLETE</code> to write a one-sentence apology reply, in English, to each negative review.</li>
+          <li>Train a forecast on <code>DAILY_REVENUE</code> and show only the next 7 days, with the bounds.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="part" id="m14-solution" aria-labelledby="m14-sol-t">
+      <div class="part-head">
+        <h3 id="m14-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m14_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE SCHEMA COURSE_DB.M14_AI;
+USE WAREHOUSE M14_WH;
+
+-- Tasks 1 and 2: enrich once, store the result
+CREATE OR REPLACE TABLE REVIEWS_ENRICHED AS
+WITH scored AS (
+  SELECT id, review,
+         SNOWFLAKE.CORTEX.SENTIMENT(review) AS sentiment,
+         SNOWFLAKE.CORTEX.CLASSIFY_TEXT(review, ['billing', 'shipping', 'app', 'praise', 'other']):label::STRING AS category
+  FROM   REVIEWS
+)
+SELECT id, review, ROUND(sentiment, 2) AS sentiment, category,
+       CASE WHEN sentiment &lt; -0.3 THEN 'NEGATIVE'
+            WHEN sentiment &gt;  0.3 THEN 'POSITIVE'
+            ELSE 'NEUTRAL' END AS mood
+FROM   scored;
+
+SELECT * FROM REVIEWS_ENRICHED ORDER BY id;
+
+-- Task 3: summary by category
+SELECT category,
+       COUNT(*)                AS reviews,
+       ROUND(AVG(sentiment), 2) AS avg_sentiment
+FROM   REVIEWS_ENRICHED
+GROUP BY category
+ORDER BY avg_sentiment;
+
+-- Task 4: apology drafts for the negative reviews only
+SELECT id,
+       SNOWFLAKE.CORTEX.COMPLETE(
+         'llama3.1-8b',
+         'Write one polite sentence in English apologising to this customer and promising a follow-up. Review: ' || review
+       ) AS draft_reply
+FROM   REVIEWS_ENRICHED
+WHERE  mood = 'NEGATIVE';
+
+-- Task 5: forecast, then the next 7 days only
+CREATE OR REPLACE SNOWFLAKE.ML.FORECAST REV_MODEL(
+  INPUT_DATA        =&gt; SYSTEM$REFERENCE('VIEW', 'DAILY_REVENUE'),
+  TIMESTAMP_COLNAME =&gt; 'D',
+  TARGET_COLNAME    =&gt; 'REVENUE'
+);
+
+CALL REV_MODEL!FORECAST(FORECASTING_PERIODS =&gt; 7);
+
+SELECT ts, ROUND(forecast, 0) AS forecast, ROUND(lower_bound, 0) AS low, ROUND(upper_bound, 0) AS high
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY ts;
+
+-- Clean up
+DROP SNOWFLAKE.ML.FORECAST IF EXISTS REV_MODEL;
+DROP SCHEMA IF EXISTS COURSE_DB.M14_AI;
+DROP WAREHOUSE IF EXISTS M14_WH;</code></pre>
+          </div>
+          <p><b>Tasks 1 and 2.</b> The score is computed once in a CTE and reused for the label, so you pay for it once. Exact scores and some categories will differ from mine, so judge your results by whether they make sense. <b>Task 4.</b> Only negative rows are sent to the model, which keeps the cost down. Always have a person read drafts before sending them to a customer. <b>Task 5.</b> I read the forecast straight from the <code>CALL</code> result, because nothing else ran between the two statements.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="part" id="m14-check" aria-labelledby="m14-check-t">
+      <div class="part-head"><h3 id="m14-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="Cortex functions are billed by usage, so you test on a small sample first and store results in a table so each row is paid for once.">
+          <p>What is the safest way to start with a Cortex function on a table of 50 million rows?</p>
+          <div class="opts">
+            <button type="button">Run it on the whole table and see</button>
+            <button type="button">Try it on a small sample, then store the results in a table</button>
+            <button type="button">Wrap it in a view and query the view often</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="SENTIMENT returns a number, so it can be averaged and trended like any measure. COMPLETE returns free text that is harder to compare.">
+          <p>Why is SENTIMENT often better than asking COMPLETE for a mood?</p>
+          <div class="opts">
+            <button type="button">It returns a number, so it is cheaper, more consistent and easy to aggregate</button>
+            <button type="button">It uses a bigger model</button>
+            <button type="button">It works without any privileges</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="The bounds show how uncertain the prediction is. A wide band means low confidence, and it should be shown with the forecast.">
+          <p>What do the lower and upper bounds of a forecast tell you?</p>
+          <div class="opts">
+            <button type="button">The best and worst day in the history</button>
+            <button type="button">The minimum and maximum allowed values</button>
+            <button type="button">The range in which the model expects the real value to fall</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Use SENTIMENT, CLASSIFY_TEXT, SUMMARIZE, TRANSLATE and COMPLETE from SQL.</li>
+          <li>Write a clear prompt and choose a purpose-built function before a general one.</li>
+          <li>Store AI results and monitor the credits they use.</li>
+          <li>Train and read a Cortex forecast.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-15.html">Module 15</a>, Pipelines with dbt, Fivetran and Airflow. We connect Snowflake to the tools that load, transform and schedule data in production.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 14.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

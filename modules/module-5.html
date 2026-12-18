@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 5: Working with Semi-Structured Data · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="5">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-5" aria-labelledby="m5-title">
+    <div class="m-head">
+      <span class="m-tag">Module 5</span>
+      <h2 id="m5-title">Working with Semi-Structured Data</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Builds JSON from <code>ORDERS</code>, <code>CUSTOMER</code> and <code>LINEITEM</code> in <code>TPCH_SF1</code></li>
+        <li>Runs on <code>LEARN_WH</code>, with no files to download</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m5-intro">1 Introduction</a></li>
+        <li><a href="#m5-setup">2 Data setup</a></li>
+        <li><a href="#m5-walk">3 Walkthrough</a></li>
+        <li><a href="#m5-exercise">4 Exercise</a></li>
+        <li><a href="#m5-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m5-intro" aria-labelledby="m5-intro-t">
+      <div class="part-head">
+        <h3 id="m5-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 5. So far our data has come in neat rows and columns. Real data often does not. Web events, API responses, app logs and IoT readings arrive as JSON, with nested objects, lists inside lists, and fields that appear in some records and not in others.</p>
+      <p class="say">Older warehouses made you design a rigid table first, and then every change in the source broke your pipeline. Snowflake lets you load the document as it is into a column of type <code>VARIANT</code>, and then query inside it with plain SQL. You decide on the structure when you read the data, not when you load it. People call this schema-on-read.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Type</th><th>What it holds</th></tr></thead>
+          <tbody>
+            <tr><td><code>VARIANT</code></td><td>Any value: an object, an array, a string, a number, a boolean or a date. One value can be up to 16 MB.</td></tr>
+            <tr><td><code>OBJECT</code></td><td>A set of key and value pairs, like <code>{"name": "Asha"}</code>.</td></tr>
+            <tr><td><code>ARRAY</code></td><td>An ordered list, like <code>[1, 2, 3]</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="say">Snowflake reads JSON, Avro, ORC, Parquet and XML this way. JSON and Parquet are the two you will meet most, so those are our focus.</p>
+
+      <p class="say">Here is a small order document, simplified from the ones we build in the setup. Tap an expression below and I will show you what Snowflake returns for it.</p>
+      <div class="code">
+        <div class="code-bar"><span>a simplified order document</span></div>
+<pre><code>{
+  "order_id": 1,
+  "customer": { "name": "Customer#000000370", "segment": "BUILDING" },
+  "lines": [
+    { "part_id": 155190, "ship_mode": "TRUCK" },
+    { "part_id": 67310,  "ship_mode": "MAIL" }
+  ]
+}</code></pre>
+      </div>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Path expressions">
+          <button type="button" class="lchip pchip" data-n="0" aria-pressed="true"><b>doc:customer.name</b><span>Walk down with a colon and dots</span></button>
+          <button type="button" class="lchip pchip" data-n="1" aria-pressed="false"><b>doc:customer.name::STRING</b><span>Add a cast</span></button>
+          <button type="button" class="lchip pchip" data-n="2" aria-pressed="false"><b>doc:lines[1].ship_mode::STRING</b><span>Pick an array element</span></button>
+          <button type="button" class="lchip pchip" data-n="3" aria-pressed="false"><b>ARRAY_SIZE(doc:lines)</b><span>Count the elements</span></button>
+          <button type="button" class="lchip pchip" data-n="4" aria-pressed="false"><b>doc:Customer.name</b><span>Wrong capital letter</span></button>
+          <button type="button" class="lchip pchip" data-n="5" aria-pressed="false"><b>doc:lines[5].part_id</b><span>An element that is not there</span></button>
+        </div>
+        <div class="detail" id="path-detail" aria-live="polite"></div>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>New fields stop breaking pipelines.</b> When a source adds a key, a <code>VARIANT</code> column simply stores it. You can use it in queries the day it appears.</li>
+        <li><b>It is not slow by default.</b> Snowflake stores <code>VARIANT</code> data compressed and in columns, and it can pull out frequently used paths automatically. For a filter you use on every query, though, I still promote that field into a real column.</li>
+        <li><b>It joins the relational world.</b> A document can be flattened into rows and joined to any table, so analysts get their usual SQL.</li>
+        <li><b>Parquet is different from JSON.</b> A Parquet file carries its own column names and types. Snowflake can read that schema for you, so you rarely need <code>VARIANT</code> for it unless the structure keeps changing.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"How do you handle JSON in Snowflake?" Here is my answer: "I load the raw document into a VARIANT column so ingestion never breaks when the source changes. I query it with path notation, cast values to proper types, and use LATERAL FLATTEN to turn arrays into rows. Then I expose the result through a view or a modelled table, and I promote stable, frequently filtered fields to real columns. For Parquet I use INFER_SCHEMA and load with MATCH_BY_COLUMN_NAME."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m5-setup" aria-labelledby="m5-setup-t">
+      <div class="part-head">
+        <h3 id="m5-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">The sample database holds ordinary tables, so we build our own JSON from it. We turn each order into one document with a nested customer and an array of line items. Then we add a small, deliberately messy event feed, so you can see what real-world JSON looks like.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m5_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M5_SEMI_STRUCTURED;
+USE SCHEMA COURSE_DB.M5_SEMI_STRUCTURED;
+
+-- 1. One JSON document per order, for four days of 1995 (a couple of thousand orders)
+CREATE OR REPLACE TABLE ORDERS_JSON AS
+WITH picked AS (
+  SELECT o_orderkey, o_custkey, o_orderdate, o_orderstatus, o_totalprice
+  FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+  WHERE  o_orderdate &gt;= '1995-03-01'
+    AND  o_orderdate &lt;  '1995-03-05'
+),
+line_docs AS (
+  -- Gather each order's line items into one array of objects
+  SELECT l.l_orderkey,
+         ARRAY_AGG(OBJECT_CONSTRUCT(
+           'line_no',   l.l_linenumber,
+           'part_id',   l.l_partkey,
+           'quantity',  l.l_quantity,
+           'price',     l.l_extendedprice,
+           'discount',  l.l_discount,
+           'ship_mode', l.l_shipmode
+         )) AS lines
+  FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.LINEITEM AS l
+  JOIN   picked AS p ON l.l_orderkey = p.o_orderkey
+  GROUP BY l.l_orderkey
+)
+SELECT OBJECT_CONSTRUCT(
+         'order_id',    p.o_orderkey,
+         'order_date',  p.o_orderdate,
+         'status',      p.o_orderstatus,
+         'total_price', p.o_totalprice,
+         'customer',    OBJECT_CONSTRUCT('id', c.c_custkey, 'name', c.c_name, 'segment', c.c_mktsegment),
+         'lines',       ld.lines
+       )::VARIANT AS doc
+FROM   picked AS p
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER AS c ON p.o_custkey = c.c_custkey
+JOIN   line_docs AS ld                               ON ld.l_orderkey = p.o_orderkey;
+
+-- 2. A messy event feed stored as plain text, the way it often arrives
+CREATE OR REPLACE TABLE EVENTS_RAW (event_id INT, payload VARCHAR);
+
+INSERT INTO EVENTS_RAW VALUES
+  (1, '{"user":"asha","action":"login","device":{"os":"android","version":"14"},"tags":["mobile","new"]}'),
+  (2, '{"user":"ravi","action":"purchase","device":{"os":"ios","version":"17"},"amount":49.5,"tags":[]}'),
+  (3, '{"user":"meena","action":"login","device":{"os":"windows"},"tags":["desktop"]}'),
+  (4, '{"user":"john","action":"logout","device":null,"tags":null}'),
+  (5, '{"user":"sam","action":"login"'),
+  (6, '{"user":"lee","action":"purchase","device":{"os":"android","version":"13"},"amount":120,"tags":["mobile","promo","vip"]}');
+
+-- 3. A file format and a stage for the Parquet part of the lesson
+CREATE OR REPLACE FILE FORMAT PARQUET_FMT TYPE = 'PARQUET';
+CREATE OR REPLACE STAGE M5_STAGE;
+
+-- 4. Check what we built
+SELECT COUNT(*) AS order_documents FROM ORDERS_JSON;
+SELECT COUNT(*) AS raw_events      FROM EVENTS_RAW;     -- expect 6</code></pre>
+      </div>
+      <p class="say">Look closely at the six events. Event 3 has no version. Event 4 has a JSON null where a device should be. Event 5 is cut off and is not valid JSON at all. Event 2 has an empty list of tags and event 4 has no list. Every one of those is a situation you will meet in production.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m5-walk" aria-labelledby="m5-walk-t">
+      <div class="part-head">
+        <h3 id="m5-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">Run each step in order. After each one, I want you to say out loud what you expect before you read my explanation.</p>
+
+      <h4><em>Step 1</em>Look at a document and its types</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Click a cell in the result to see the document laid out as a tree
+SELECT doc FROM ORDERS_JSON LIMIT 2;
+
+-- TYPEOF tells you what kind of value each part is
+SELECT TYPEOF(doc)             AS whole_doc,
+       TYPEOF(doc:customer)    AS customer,
+       TYPEOF(doc:lines)       AS lines,
+       TYPEOF(doc:total_price) AS price,
+       TYPEOF(doc:order_date)  AS order_date
+FROM   ORDERS_JSON
+LIMIT 1;</code></pre>
+      </div>
+      <p>You should see <code>OBJECT</code>, <code>OBJECT</code>, <code>ARRAY</code>, <code>DECIMAL</code> and <code>VARCHAR</code>. The date became text when we built the JSON, because JSON has no date type. We will cast it back when we read it.</p>
+
+      <h4><em>Step 2</em>Path notation and casting</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT
+  doc:customer.name                  AS no_cast,          -- a VARIANT, so the text keeps its quotes
+  doc:customer.name::STRING          AS as_text,          -- :: casts it to a real string
+  doc:order_id::NUMBER               AS order_id,
+  doc:order_date::DATE               AS order_date,       -- text in the JSON, a true date here
+  doc['customer']['segment']::STRING AS segment,          -- bracket form of the same path
+  doc:lines[0].ship_mode::STRING     AS first_ship_mode,  -- arrays start at position 0
+  ARRAY_SIZE(doc:lines)              AS line_count,
+  doc:Customer.name::STRING          AS wrong_case,       -- keys are case-sensitive
+  doc:coupon_code::STRING            AS missing_key       -- a key that does not exist
+FROM ORDERS_JSON
+LIMIT 3;</code></pre>
+      </div>
+      <p>Compare <code>no_cast</code> and <code>as_text</code>. Without a cast you get a <code>VARIANT</code>, and a text value shows its double quotes. That trips people up when they compare or join. Always cast the values you use. Notice also that <code>wrong_case</code> and <code>missing_key</code> return <code>NULL</code> with no error. Snowflake will not tell you that you misspelled a key, so check your output.</p>
+
+      <h4><em>Step 3</em>Parse text, and survive bad JSON</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- PARSE_JSON turns text into a VARIANT. This fails because event 5 is broken:
+-- SELECT PARSE_JSON(payload) FROM EVENTS_RAW;
+
+-- TRY_PARSE_JSON returns NULL for bad text instead of stopping the query
+SELECT event_id,
+       TRY_PARSE_JSON(payload)                       AS doc,
+       TRY_PARSE_JSON(payload) IS NULL               AS is_unreadable,
+       TRY_PARSE_JSON(payload):user::STRING          AS user_name,
+       TRY_PARSE_JSON(payload):device.os::STRING     AS os,
+       TRY_PARSE_JSON(payload):device.version::STRING AS os_version,
+       TRY_PARSE_JSON(payload):amount::NUMBER(10,2)  AS amount
+FROM   EVENTS_RAW
+ORDER BY event_id;</code></pre>
+      </div>
+      <p>Event 5 comes back with <code>is_unreadable</code> as true. Events 3 and 4 have empty versions, but for different reasons: one key is missing, and the other sits under a JSON null. Both read as <code>NULL</code> once you cast them. If you ever need to tell a JSON null from a missing key, use <code>IS_NULL_VALUE(doc:device)</code>, which is true only for a real JSON null. I usually keep the raw text in my landing table, so a bad record can be inspected rather than lost.</p>
+
+      <h4><em>Step 4</em>Turn an array into rows with FLATTEN</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- One output row per line item, with its parent order alongside
+SELECT d.doc:order_id::NUMBER       AS order_id,
+       f.index + 1                  AS line_position,      -- INDEX counts from 0
+       f.value:part_id::NUMBER      AS part_id,
+       f.value:quantity::NUMBER     AS quantity,
+       f.value:price::NUMBER(12,2)  AS price,
+       f.value:ship_mode::STRING    AS ship_mode
+FROM   ORDERS_JSON AS d,
+       LATERAL FLATTEN(INPUT =&gt; d.doc:lines) AS f
+ORDER BY order_id, line_position
+LIMIT 10;
+
+-- Now an ordinary aggregation over the flattened rows
+SELECT f.value:ship_mode::STRING AS ship_mode,
+       COUNT(*)                  AS line_items,
+       ROUND(SUM(f.value:price::NUMBER(12,2)), 2) AS gross_price
+FROM   ORDERS_JSON AS d,
+       LATERAL FLATTEN(INPUT =&gt; d.doc:lines) AS f
+GROUP BY ship_mode
+ORDER BY gross_price DESC;</code></pre>
+      </div>
+      <p><code>FLATTEN</code> returns several columns, and the ones you will use most are <code>VALUE</code> (the element), <code>INDEX</code> (its position in an array), <code>KEY</code> (its name, for objects) and <code>PATH</code> (where it sits). The <code>LATERAL</code> keyword lets it read from the row on its left, so each order is expanded in turn. One caution: an order with five line items becomes five rows, so a total like <code>total_price</code> repeats on each of them. Do not add the order total up after flattening.</p>
+
+      <h4><em>Step 5</em>Flatten the awkward cases</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Without OUTER, events with no tags (empty list, null, or unreadable) vanish
+SELECT e.event_id, t.value::STRING AS tag
+FROM   EVENTS_RAW AS e,
+       LATERAL FLATTEN(INPUT =&gt; TRY_PARSE_JSON(e.payload):tags) AS t
+ORDER BY e.event_id;
+
+-- With OUTER =&gt; TRUE, every event keeps at least one row
+SELECT e.event_id, t.value::STRING AS tag
+FROM   EVENTS_RAW AS e,
+       LATERAL FLATTEN(INPUT =&gt; TRY_PARSE_JSON(e.payload):tags, OUTER =&gt; TRUE) AS t
+ORDER BY e.event_id;
+
+-- FLATTEN also opens an object, giving you one row per key
+SELECT k.key::STRING   AS field,
+       k.value::STRING AS field_value
+FROM   ORDERS_JSON AS d,
+       LATERAL FLATTEN(INPUT =&gt; d.doc:customer) AS k
+LIMIT 6;</code></pre>
+      </div>
+      <p>The first query silently loses events 2, 4 and 5, and that is exactly how a report ends up a few percent short without anyone noticing. The second keeps them with an empty tag. Choose on purpose. The third query shows that <code>FLATTEN</code> on an object gives you the keys, which is handy when you do not know the field names in advance.</p>
+
+      <h4><em>Step 6</em>Build JSON as well as read it</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- One JSON summary per customer segment, with a list of its five biggest orders
+SELECT doc:customer.segment::STRING AS segment,
+       OBJECT_CONSTRUCT(
+         'segment',    doc:customer.segment::STRING,
+         'orders',     COUNT(*),
+         'avg_price',  ROUND(AVG(doc:total_price::NUMBER(12,2)), 2),
+         'top_orders', ARRAY_SLICE(
+                         ARRAY_AGG(doc:order_id::NUMBER)
+                           WITHIN GROUP (ORDER BY doc:total_price::NUMBER(12,2) DESC),
+                         0, 5)
+       ) AS summary
+FROM   ORDERS_JSON
+GROUP BY segment
+ORDER BY segment;</code></pre>
+      </div>
+      <p>You now have the full round trip. <code>OBJECT_CONSTRUCT</code> builds objects, <code>ARRAY_AGG</code> builds arrays from groups of rows, and <code>ARRAY_SLICE</code> takes part of an array. APIs and applications often want exactly this shape back.</p>
+
+      <h4><em>Step 7</em>Parquet: unload, peek and let Snowflake infer the schema</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Make a Parquet file set to practice on
+COPY INTO @M5_STAGE/orders_parquet/
+FROM (
+  SELECT o_orderkey, o_custkey, o_orderdate, o_totalprice, o_orderpriority
+  FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS
+  WHERE  o_orderdate &gt;= '1995-03-01' AND o_orderdate &lt; '1995-03-05'
+)
+FILE_FORMAT = (TYPE = 'PARQUET')
+HEADER      = TRUE            -- keep the real column names inside the file
+OVERWRITE   = TRUE;
+
+-- Peek inside: every row arrives as one VARIANT called $1
+SELECT $1 AS whole_row,
+       $1:O_ORDERKEY::NUMBER      AS order_key,       -- unloaded column names are upper case
+       $1:O_ORDERDATE::DATE       AS order_date,
+       $1:O_TOTALPRICE::NUMBER(12,2) AS total_price
+FROM   @M5_STAGE/orders_parquet/ (FILE_FORMAT =&gt; 'PARQUET_FMT')
+LIMIT 5;
+
+-- Parquet carries its own schema, so Snowflake can read it for you
+SELECT column_name, type, nullable
+FROM   TABLE(INFER_SCHEMA(
+         LOCATION    =&gt; '@M5_STAGE/orders_parquet/',
+         FILE_FORMAT =&gt; 'PARQUET_FMT'));
+
+-- Build a typed table from that schema, then load it by matching column names
+CREATE OR REPLACE TABLE ORDERS_FROM_PARQUET USING TEMPLATE (
+  SELECT ARRAY_AGG(OBJECT_CONSTRUCT(*))
+  FROM   TABLE(INFER_SCHEMA(
+           LOCATION    =&gt; '@M5_STAGE/orders_parquet/',
+           FILE_FORMAT =&gt; 'PARQUET_FMT'))
+);
+
+COPY INTO ORDERS_FROM_PARQUET
+FROM @M5_STAGE/orders_parquet/
+FILE_FORMAT          = (FORMAT_NAME = 'PARQUET_FMT')
+MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+
+SELECT COUNT(*) AS rows_loaded FROM ORDERS_FROM_PARQUET;
+DESCRIBE TABLE ORDERS_FROM_PARQUET;               -- real column types, no VARIANT in sight</code></pre>
+      </div>
+      <p>This is the Parquet advice I promised in the introduction. When the file knows its own columns, let Snowflake build typed columns from it. Compare the row count with <code>ORDERS_JSON</code>. They should match, because both came from the same four days of orders. In Module 4, we used the same <code>COPY INTO</code> idea, and here it is with Parquet.</p>
+
+      <h4><em>Step 8</em>Give analysts a flat view</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE VIEW V_ORDER_LINES AS
+SELECT d.doc:order_id::NUMBER           AS order_id,
+       d.doc:order_date::DATE           AS order_date,
+       d.doc:customer.segment::STRING   AS segment,
+       f.value:part_id::NUMBER          AS part_id,
+       f.value:quantity::NUMBER(10,2)   AS quantity,
+       f.value:price::NUMBER(12,2)      AS price,
+       f.value:discount::NUMBER(5,2)    AS discount,
+       f.value:ship_mode::STRING        AS ship_mode
+FROM   ORDERS_JSON AS d,
+       LATERAL FLATTEN(INPUT =&gt; d.doc:lines) AS f;
+
+-- Now nobody needs to know it was JSON
+SELECT segment, COUNT(*) AS line_items, ROUND(SUM(price), 2) AS gross_price
+FROM   V_ORDER_LINES
+GROUP BY segment
+ORDER BY gross_price DESC;</code></pre>
+      </div>
+      <p>This is the pattern I use most in real projects. Land the raw document untouched, then publish a typed view or table on top. Raw data stays safe for reprocessing, and your analysts get ordinary columns.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m5-exercise" aria-labelledby="m5-ex-t">
+      <div class="part-head">
+        <h3 id="m5-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Now I want you to do the work. Use <code>ORDERS_JSON</code>, <code>EVENTS_RAW</code> and the view from step 8 (<code>V_ORDER_LINES</code>). The view is part of the walkthrough, so build it first if you skipped that step.</p>
+      <div class="task">
+        <h4>Read it, flatten it, build it</h4>
+        <ol>
+          <li>Return the net revenue for each customer segment, where net revenue for a line is <code>price * (1 - discount)</code>. Read it directly from <code>ORDERS_JSON</code> with <code>FLATTEN</code>, not from the view. Show two decimals and put the highest first.</li>
+          <li>List the five orders with the most line items, with their order ID and line count.</li>
+          <li>From <code>EVENTS_RAW</code>, count the events for each operating system. Show missing systems as <code>unknown</code> and leave out text that is not valid JSON.</li>
+          <li>Using <code>V_ORDER_LINES</code>, build one JSON array for the whole table with one object for each ship mode. Each object should hold the ship mode, the number of line items and the average discount, rounded to 4 decimals.</li>
+          <li>In one sentence, explain why <code>SUM(doc:total_price::NUMBER)</code> after flattening the lines would give a wrong answer.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m5-solution" aria-labelledby="m5-sol-t">
+      <div class="part-head">
+        <h3 id="m5-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">When your results look right, compare your queries with mine.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m5_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M5_SEMI_STRUCTURED;
+
+-- Task 1: net revenue per segment, straight from the documents
+SELECT d.doc:customer.segment::STRING AS segment,
+       ROUND(SUM(f.value:price::NUMBER(12,2)
+                 * (1 - f.value:discount::NUMBER(5,2))), 2) AS net_revenue
+FROM   ORDERS_JSON AS d,
+       LATERAL FLATTEN(INPUT =&gt; d.doc:lines) AS f
+GROUP BY segment
+ORDER BY net_revenue DESC;
+
+-- Task 2: orders with the most line items
+SELECT doc:order_id::NUMBER AS order_id,
+       ARRAY_SIZE(doc:lines) AS line_count
+FROM   ORDERS_JSON
+ORDER BY line_count DESC, order_id
+LIMIT 5;
+
+-- Task 3: events per operating system
+SELECT COALESCE(TRY_PARSE_JSON(payload):device.os::STRING, 'unknown') AS os,
+       COUNT(*) AS events
+FROM   EVENTS_RAW
+WHERE  TRY_PARSE_JSON(payload) IS NOT NULL      -- drop the unreadable event
+GROUP BY os
+ORDER BY events DESC, os;
+
+-- Task 4: one JSON report with an object per ship mode
+SELECT ARRAY_AGG(summary) WITHIN GROUP (ORDER BY summary:ship_mode::STRING) AS report
+FROM (
+  SELECT OBJECT_CONSTRUCT(
+           'ship_mode',    ship_mode,
+           'line_items',   COUNT(*),
+           'avg_discount', ROUND(AVG(discount), 4)
+         ) AS summary
+  FROM   V_ORDER_LINES
+  GROUP BY ship_mode
+);</code></pre>
+          </div>
+          <p><b>Task 3.</b> You should get android 2, ios 1, windows 1 and unknown 1. The unknown one is event 4, whose device is a JSON null. Event 5 is excluded because it cannot be parsed. Event 3 still counts as windows, even though it has no version.</p>
+          <p><b>Task 4.</b> I used a subquery so the inner step does the grouping and the outer step packs the results into one array. Click the result cell in Snowsight to see it as a tree.</p>
+          <p><b>Task 5.</b> After flattening, each order appears once for every line item it has. Its total price is repeated on each of those rows, so adding it up counts every order several times. Sum the order total before you flatten, or from the original table.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m5-check" aria-labelledby="m5-check-t">
+      <div class="part-head"><h3 id="m5-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="0" data-why="Path notation returns a VARIANT, so a text value keeps its quotes. Casting with ::STRING gives you a real string you can compare, join and group.">
+          <p><code>doc:customer.name</code> returns the name with double quotes around it. What fixes that?</p>
+          <div class="opts">
+            <button type="button">Add a cast, such as ::STRING</button>
+            <button type="button">Wrap it in TRIM</button>
+            <button type="button">Use a bigger warehouse</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="LATERAL FLATTEN expands an array so each element becomes its own row, which you can then filter, join and aggregate like any other data.">
+          <p>Each order document holds an array of line items. How do you get one row per line item?</p>
+          <div class="opts">
+            <button type="button">PARSE_JSON</button>
+            <button type="button">ARRAY_SIZE</button>
+            <button type="button">LATERAL FLATTEN</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="Missing keys and wrong-case keys both return NULL without any error, so always check that the values you expect actually show up.">
+          <p>You type <code>doc:Customer.name</code> but the key is really <code>customer</code>. What happens?</p>
+          <div class="opts">
+            <button type="button">An error says the key does not exist</button>
+            <button type="button">You get NULL and no error</button>
+            <button type="button">Snowflake corrects the case for you</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain <code>VARIANT</code>, <code>OBJECT</code> and <code>ARRAY</code> and why schema-on-read helps.</li>
+          <li>Read nested JSON with path notation and cast every value you use.</li>
+          <li>Cope with bad text, missing keys and JSON nulls using <code>TRY_PARSE_JSON</code>.</li>
+          <li>Turn arrays and objects into rows with <code>LATERAL FLATTEN</code>, and know when <code>OUTER</code> matters.</li>
+          <li>Infer a schema from Parquet and load it with <code>MATCH_BY_COLUMN_NAME</code>.</li>
+          <li>Publish a flat view on top of raw documents.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-6.html">Module 6</a>, Time Travel, Fail-safe and Zero-Copy Cloning. We query the past, undo a mistake and clone a table without copying a byte.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 5.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

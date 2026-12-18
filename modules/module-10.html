@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 10: Micro-partitions, Clustering and Performance · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="10">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-10" aria-labelledby="m10-title">
+    <div class="m-head">
+      <span class="m-tag">Module 10</span>
+      <h2 id="m10-title">Micro-partitions, Clustering and Performance</h2>
+      <ul class="m-meta">
+        <li>About 75 minutes</li>
+        <li>Copies the 60-million-row <code>LINEITEM</code> table from <code>TPCH_SF10</code> twice</li>
+        <li>Setup runs on a Medium warehouse for a few minutes, then we shrink it</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m10-intro">1 Introduction</a></li>
+        <li><a href="#m10-setup">2 Data setup</a></li>
+        <li><a href="#m10-walk">3 Walkthrough</a></li>
+        <li><a href="#m10-exercise">4 Exercise</a></li>
+        <li><a href="#m10-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m10-intro" aria-labelledby="m10-intro-t">
+      <div class="part-head">
+        <h3 id="m10-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 10, and welcome to the topics I added beyond your original list. The core path taught you what Snowflake can do. From here we look at doing it well, and we start with the question I hear most: why is this query slow?</p>
+      <p class="say">The answer almost always comes down to how much data the query has to read. Snowflake has no indexes for you to build. Instead, it stores every table in small blocks called micro-partitions, and it keeps a few facts about each block, such as the lowest and highest value of every column. When you filter on a column, Snowflake checks those facts and skips every block that cannot contain a match. That skipping is called pruning, and it is the single biggest performance idea in the product.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>About micro-partitions</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Size</td><td>Roughly 50 to 500 MB of data before compression, created automatically as you load.</td></tr>
+            <tr><td>Layout</td><td>Columnar inside each block, so a query reads only the columns it names.</td></tr>
+            <tr><td>Metadata</td><td>The minimum and maximum of each column, and other statistics, kept for every block.</td></tr>
+            <tr><td>Changes</td><td>Blocks are never edited. An update writes new blocks, and the old ones wait for Time Travel, as in Module 6.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">Whether pruning works depends on how your data is arranged across the blocks. If each block holds a tight range of dates, a filter on one month touches a few blocks. If every block holds dates from the whole year, the same filter touches all of them. Try it below. The strip is a tiny table of 40 micro-partitions, and the filter asks for 30 days.</p>
+
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="pr-layout">How the table is stored</label>
+            <select id="pr-layout">
+              <option value="scatter" selected>Loaded in an unrelated order</option>
+              <option value="partial">Roughly sorted by date</option>
+              <option value="sorted">Sorted by date</option>
+            </select>
+          </div>
+          <div>
+            <label for="pr-start">Filter: 30 days from day <span id="pr-start-out">120</span></label>
+            <input type="range" id="pr-start" min="0" max="330" value="120">
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="pr-big">40 of 40</span>
+          <span id="pr-detail"></span>
+        </div>
+        <div class="pgrid" id="pr-grid" role="img" aria-label="Forty micro-partitions, with the ones a query must read highlighted"></div>
+        <ul class="life-key">
+          <li><i class="k-hit"></i><b>Read.</b> The block's date range overlaps the filter, so it might contain matches.</li>
+          <li><i class="k-skip"></i><b>Skipped.</b> The block's range cannot contain a match, so Snowflake never reads it.</li>
+        </ul>
+      </div>
+
+      <p class="say">Real tables have thousands or millions of blocks, so the difference you just saw becomes the difference between a second and ten minutes. The arrangement of your data across blocks is called clustering. Data that arrives in date order is naturally clustered by date. When your queries filter on a different column, that natural order does not help, and that is when people think about a clustering key.</p>
+
+      <h4>A tour of the performance toolbox</h4>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Tool</th><th>What it does</th><th>Use it when</th></tr></thead>
+          <tbody>
+            <tr><td>Pruning</td><td>Skips blocks using min and max values.</td><td>Always on. Help it with good filters.</td></tr>
+            <tr><td>Clustering key</td><td>Keeps rows with similar values of a column together, as data changes.</td><td>A very large table is always filtered on the same one or two columns, and natural order does not match.</td></tr>
+            <tr><td>Result cache</td><td>Returns a saved answer for an identical query on unchanged data, for 24 hours.</td><td>Automatic. Dashboards that repeat the same query benefit.</td></tr>
+            <tr><td>Warehouse cache</td><td>Keeps recently read data on the warehouse's local disks.</td><td>Automatic, and lost when the warehouse suspends.</td></tr>
+            <tr><td>Search optimization</td><td>Builds an extra structure for fast lookups of a few rows.</td><td>Point lookups on a huge table, such as one customer ID. Enterprise edition or higher.</td></tr>
+            <tr><td>Materialized view</td><td>Stores and maintains a precomputed result for one table.</td><td>The same aggregate is queried constantly. Enterprise edition or higher.</td></tr>
+            <tr><td>Query acceleration</td><td>Lends serverless compute to the heaviest parts of an eligible query.</td><td>Occasional large scans that make a small warehouse slow. Enterprise edition or higher.</td></tr>
+            <tr><td>A larger warehouse</td><td>More memory and more parallel workers.</td><td>A query spills to disk, or one big query is simply slow.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Reading the Query Profile</h4>
+      <p class="say">Before you change anything, look at the evidence. Every query has a Query Profile in Snowsight, a diagram of the steps it took. These are the signs I look for first.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>What the profile shows</th><th>What it usually means</th><th>What I try</th></tr></thead>
+          <tbody>
+            <tr><td>Partitions scanned is close to partitions total, with a selective filter</td><td>Poor pruning</td><td>Filter on the column the data is ordered by, remove functions around the column, and on a very large table consider a clustering key.</td></tr>
+            <tr><td>Bytes spilled to local or remote storage</td><td>The step ran out of memory</td><td>A larger warehouse, or reduce the data before the join or sort.</td></tr>
+            <tr><td>A join returns far more rows than went in</td><td>Duplicate keys, or a missing join condition</td><td>Check the keys. This is a query bug, not a warehouse problem.</td></tr>
+            <tr><td>The query waited before it started</td><td>Too many queries at once</td><td>A multi-cluster warehouse, as in Module 3.</td></tr>
+            <tr><td>A lookup of a few rows scans a lot</td><td>No structure to find rows quickly</td><td>Search optimization on that column.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Less data read means less compute.</b> A query that prunes well finishes sooner, so the warehouse runs for less time, and that is where most of your bill comes from.</li>
+        <li><b>Most fixes cost nothing.</b> Naming only the columns you need and filtering with plain ranges often helps more than any feature in the table above.</li>
+        <li><b>The expensive tools are easy to overuse.</b> Clustering keys, search optimization and materialized views all keep working in the background and are billed for it. Measure first, and add them only where they pay off.</li>
+        <li><b>Size matters.</b> A table of a few gigabytes will not benefit from clustering. The features in this module are aimed at tables in the hundreds of gigabytes and above.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"A query on a large table is slow. How do you investigate and fix it?" Here is my answer: "I open the Query Profile and compare partitions scanned with partitions total on the table scan, and I look for spilling, queuing and exploding joins. If pruning is poor, I check that the filter uses the column the data is ordered by, with no function wrapped around it, and for a very large table I evaluate a clustering key using SYSTEM$CLUSTERING_INFORMATION, weighing the cost of automatic clustering. I only select the columns I need. For point lookups I consider search optimization, for repeated aggregates a materialized view or a dynamic table, and if the query spills I try a larger warehouse and check the result."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m10-setup" aria-labelledby="m10-setup-t">
+      <div class="part-head">
+        <h3 id="m10-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">To see pruning for ourselves we need a table with many micro-partitions, in our own schema, stored in two different orders. We copy the 60-million-row line items table twice. One copy keeps the order it arrives in, which follows the order key. The other copy is sorted by ship date. The sorting is heavy work, so we use a Medium warehouse for a few minutes and then shrink it.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m10_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M10_PERFORMANCE;
+USE SCHEMA COURSE_DB.M10_PERFORMANCE;
+
+-- A warehouse of our own, big enough for the copy and the sort
+CREATE WAREHOUSE IF NOT EXISTS M10_WH
+  WAREHOUSE_SIZE      = 'MEDIUM'
+  AUTO_SUSPEND        = 60
+  AUTO_RESUME         = TRUE
+  INITIALLY_SUSPENDED = TRUE
+  COMMENT             = 'Module 10 practice warehouse';
+ALTER WAREHOUSE M10_WH SET WAREHOUSE_SIZE = 'MEDIUM';
+USE WAREHOUSE M10_WH;
+
+-- Make every query do real work, so we can compare them fairly
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+-- Copy 1: stored in the order the rows arrive, which follows the order key
+CREATE OR REPLACE TABLE LINEITEM_NATURAL AS
+SELECT l_orderkey, l_partkey, l_suppkey, l_linenumber,
+       l_quantity, l_extendedprice, l_discount, l_shipdate, l_shipmode
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF10.LINEITEM;
+
+-- Copy 2: the same rows, physically sorted by ship date
+CREATE OR REPLACE TABLE LINEITEM_SORTED AS
+SELECT l_orderkey, l_partkey, l_suppkey, l_linenumber,
+       l_quantity, l_extendedprice, l_discount, l_shipdate, l_shipmode
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF10.LINEITEM
+ORDER BY l_shipdate;
+
+-- Shrink the warehouse for the rest of the module
+ALTER WAREHOUSE M10_WH SET WAREHOUSE_SIZE = 'XSMALL';
+
+SELECT (SELECT COUNT(*) FROM LINEITEM_NATURAL) AS natural_rows,
+       (SELECT COUNT(*) FROM LINEITEM_SORTED)  AS sorted_rows;   -- about 60 million each</code></pre>
+      </div>
+      <p class="say">This takes a few minutes, which should be a fraction of a credit on a Medium warehouse with auto-suspend. The two tables hold exactly the same rows. Only their physical arrangement differs, and that is the whole experiment. Run the walkthrough on the same session, because it relies on the warehouse and on the cache setting from this script.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m10-walk" aria-labelledby="m10-walk-t">
+      <div class="part-head">
+        <h3 id="m10-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">We measure first and change second. Keep the numbers you get, because your exact figures will differ from mine, and what matters is the comparison between them.</p>
+
+      <h4><em>Step 1</em>Measure how well each table is clustered</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE M10_WH;
+USE SCHEMA COURSE_DB.M10_PERFORMANCE;
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+SHOW TABLES LIKE 'LINEITEM%' IN SCHEMA COURSE_DB.M10_PERFORMANCE;
+SELECT "name", "rows", "bytes"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "name";
+
+-- How well is each table ordered by ship date? The function returns JSON
+SELECT 'LINEITEM_NATURAL' AS tbl,
+       info:total_partition_count::NUMBER    AS partitions,
+       info:average_depth::NUMBER(10,2)      AS avg_depth,
+       info:average_overlaps::NUMBER(10,2)   AS avg_overlaps
+FROM  (SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('LINEITEM_NATURAL', '(l_shipdate)')) AS info)
+UNION ALL
+SELECT 'LINEITEM_SORTED',
+       info:total_partition_count::NUMBER,
+       info:average_depth::NUMBER(10,2),
+       info:average_overlaps::NUMBER(10,2)
+FROM  (SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('LINEITEM_SORTED', '(l_shipdate)')) AS info);</code></pre>
+      </div>
+      <p>Two things to read here. The number of partitions tells you how many blocks each table has. Then the average depth tells you how many blocks, on average, a single date value lives in. A depth close to 1 means every date sits in about one block, which is perfect for pruning. A large depth means each date is smeared across many blocks. You should see a big gap between the two tables. That parsing is the same <code>PARSE_JSON</code> and path notation from Module 5.</p>
+
+      <h4><em>Step 2</em>Watch pruning happen</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A: one month of ship dates on the table that is NOT sorted by date
+SELECT COUNT(*) AS lines, SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_NATURAL
+WHERE  l_shipdate &gt;= '1995-03-01' AND l_shipdate &lt; '1995-04-01';
+
+-- B: the same question on the table sorted by ship date
+SELECT COUNT(*) AS lines, SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED
+WHERE  l_shipdate &gt;= '1995-03-01' AND l_shipdate &lt; '1995-04-01';
+
+-- C: a range of order keys on the unsorted table, which IS ordered by order key
+SELECT COUNT(*) AS lines, SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_NATURAL
+WHERE  l_orderkey BETWEEN 30000000 AND 30100000;
+
+-- Compare what each query had to read
+SELECT LEFT(query_text, 55)             AS query_start,
+       partitions_scanned,
+       partitions_total,
+       ROUND(bytes_scanned / 1048576)   AS mb_scanned,
+       total_elapsed_time / 1000        AS seconds
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+WHERE  query_text ILIKE '%FROM   LINEITEM_%'
+ORDER BY start_time DESC
+LIMIT 3;</code></pre>
+      </div>
+      <p>Read the three rows, newest first. Query A, which filters on a column the table is not ordered by, usually scans nearly every partition. Query B returns the same answer from a small fraction of the partitions. Query C filters on the order key, which is the natural order of the first table, and that also prunes well. The data and the question are the same in A and B. Only the arrangement changed. Pruning is not magic, and it depends on the match between your filter and your layout.</p>
+      <p>You can see the same thing in Snowsight. Open any of these queries from Query History, then its Query Profile, and click the table scan step. It shows the same partition counts as a statistic.</p>
+
+      <h4><em>Step 3</em>Read fewer columns</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- One column
+SELECT SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED;
+
+-- Four columns, from the very same table
+SELECT SUM(l_extendedprice) AS revenue,
+       SUM(l_quantity)      AS quantity,
+       SUM(l_discount)      AS discount,
+       SUM(l_partkey)       AS part_total
+FROM   LINEITEM_SORTED;
+
+SELECT LEFT(query_text, 60)           AS query_start,
+       ROUND(bytes_scanned / 1048576) AS mb_scanned,
+       total_elapsed_time / 1000      AS seconds
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+WHERE  query_text ILIKE 'SELECT SUM(l_extendedprice)%'
+ORDER BY start_time DESC
+LIMIT 2;</code></pre>
+      </div>
+      <p>Both queries read every block, since there is no filter, but the second reads more columns inside each block, so it scans more bytes. Because storage is columnar, <code>SELECT *</code> on a wide table pays for every column, including the ones nobody looks at. Name the columns you need.</p>
+
+      <h4><em>Step 4</em>Do not hide the column from the filter</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Version 1: a function wrapped around the column
+SELECT SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED
+WHERE  YEAR(l_shipdate) = 1996 AND MONTH(l_shipdate) = 6;
+
+-- Version 2: the same days, as a plain range on the bare column
+SELECT SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED
+WHERE  l_shipdate &gt;= '1996-06-01' AND l_shipdate &lt; '1996-07-01';
+
+SELECT LEFT(query_text, 70) AS query_start,
+       partitions_scanned,
+       partitions_total
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+WHERE  query_text ILIKE 'SELECT SUM(l_extendedprice) AS revenue%FROM   LINEITEM_SORTED%'
+ORDER BY start_time DESC
+LIMIT 2;</code></pre>
+      </div>
+      <p>Compare the partitions scanned for the two. Snowflake compares your filter with the stored minimum and maximum of the column. A plain range on the bare column is always easy for it to use. Wrapping the column in a function can stop that comparison from working, and how much it matters depends on the function and on the release. So my habit is simple. Put the transformation on the constant side, write ranges, and check the numbers whenever a query matters.</p>
+
+      <h4><em>Step 5</em>Define a clustering key and see what it costs</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- A clustering key tells Snowflake to keep rows with similar ship dates together
+CREATE OR REPLACE TABLE LINEITEM_CLUSTERED
+  CLUSTER BY (l_shipdate)
+AS
+SELECT l_orderkey, l_partkey, l_suppkey, l_linenumber,
+       l_quantity, l_extendedprice, l_discount, l_shipdate, l_shipmode
+FROM   LINEITEM_NATURAL;
+
+-- STOP the background work right away. Automatic clustering is serverless and is billed
+ALTER TABLE LINEITEM_CLUSTERED SUSPEND RECLUSTER;
+
+SHOW TABLES LIKE 'LINEITEM_CLUSTERED' IN SCHEMA COURSE_DB.M10_PERFORMANCE;
+SELECT "name", "cluster_by", "automatic_clustering"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+-- With a key defined, you can ask without naming the column
+SELECT SYSTEM$CLUSTERING_INFORMATION('LINEITEM_CLUSTERED');</code></pre>
+      </div>
+      <p>This is the part to treat with respect. When a table has a clustering key, Snowflake reorganizes the data in the background as new rows arrive, using serverless compute that is billed in credits, and the rewritten blocks also add storage. That is worth it on a very large table that is read constantly and changes slowly. It is a poor trade on a small table, or on a table that is reloaded all the time. Our 60-million-row copy is far too small to justify a key in real life, and we use it here only to show the mechanics. Notice that I suspended the reclustering at once. To remove a key completely, use <code>ALTER TABLE ... DROP CLUSTERING KEY</code>.</p>
+      <p>Choosing the column matters as much as the decision to cluster. Good keys are columns that your queries filter on a lot, such as a date. A column with only a few values, like a flag, gives little to prune. A column with a unique value on every row, like an ID, is expensive to maintain. Dates, or a date plus one moderate-cardinality column, are the usual answer.</p>
+
+      <h4><em>Step 6</em>Use the Query Profile</h4>
+      <ol class="lines">
+        <li>In Snowsight, open Query History and click query A from step 2, then open its Query Profile.</li>
+        <li>Click the table scan step. Note the partitions scanned, the partitions total and the percentage scanned from cache.</li>
+        <li>Look at the panel of the most expensive steps. A table scan at the top is common, and an enormous join or sort at the top is the more interesting case.</li>
+        <li>Find the spilling statistics. For our queries they should be zero. Spilling appears when a step needs more memory than the warehouse has, and it is a strong hint to try a larger size.</li>
+        <li>Now open query B and compare the same step. The picture should be dramatically smaller.</li>
+      </ol>
+
+      <h4><em>Step 7</em>See the caches at work</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+-- A cold run: the warehouse has to fetch the blocks from storage
+SELECT SUM(l_extendedprice) AS total FROM LINEITEM_SORTED
+WHERE  l_shipdate &gt;= '1996-01-01' AND l_shipdate &lt; '1996-07-01';
+
+-- A different query that needs the same columns and blocks. The warehouse cache helps
+SELECT AVG(l_extendedprice) AS average FROM LINEITEM_SORTED
+WHERE  l_shipdate &gt;= '1996-01-01' AND l_shipdate &lt; '1996-07-01';
+
+SELECT LEFT(query_text, 40)           AS query_start,
+       percentage_scanned_from_cache,
+       total_elapsed_time / 1000      AS seconds
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+WHERE  query_text ILIKE 'SELECT % FROM LINEITEM_SORTED%1996-01-01%'
+ORDER BY start_time DESC
+LIMIT 2;
+
+-- Now allow the result cache and run the same text twice
+ALTER SESSION SET USE_CACHED_RESULT = TRUE;
+SELECT SUM(l_extendedprice) AS total FROM LINEITEM_SORTED
+WHERE  l_shipdate &gt;= '1996-01-01' AND l_shipdate &lt; '1996-07-01';</code></pre>
+      </div>
+      <p>The second query is a different statement, so the result cache cannot answer it, but it reads blocks that the warehouse already holds on its local disks, so its cache percentage is higher. The last query is the same text as the first one, so with the result cache allowed Snowflake can return the saved answer without using the warehouse. Remember that suspending the warehouse clears its local cache. That is the trade-off behind a very short auto-suspend time, and for a busy warehouse a slightly longer one can be cheaper overall.</p>
+
+      <h4><em>Step 8</em>The other tools, and tidying up (read only)</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql (read only)</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Search optimization: fast lookups of a few rows in a huge table (Enterprise or higher)
+ALTER TABLE LINEITEM_SORTED ADD SEARCH OPTIMIZATION ON EQUALITY(l_orderkey);
+
+-- A materialized view: a stored aggregate that Snowflake keeps current (Enterprise or higher)
+CREATE MATERIALIZED VIEW MV_DAILY_REVENUE AS
+SELECT l_shipdate, SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED
+GROUP BY l_shipdate;
+
+-- Query acceleration: borrow serverless compute for big scans (Enterprise or higher)
+ALTER WAREHOUSE M10_WH SET ENABLE_QUERY_ACCELERATION = TRUE
+                           QUERY_ACCELERATION_MAX_SCALE_FACTOR = 4;</code></pre>
+      </div>
+      <p>I show these so that you recognize them, and I would not run them in a throwaway account. Each one keeps working in the background and is billed for it. A dynamic table from Module 9 can often do the job of a materialized view, with fewer limits on the query. Before you turn any of them on, look at the profile and at the cost. When you finish the exercise below, remember to drop the tables and suspend the warehouse, because three 60-million-row copies take storage you pay for.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m10-exercise" aria-labelledby="m10-ex-t">
+      <div class="part-head">
+        <h3 id="m10-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Time to play the performance consultant. Use the same session, with <code>USE_CACHED_RESULT</code> set to false, on <code>M10_WH</code>.</p>
+      <div class="task">
+        <h4>Diagnose and decide</h4>
+        <ol>
+          <li>Write one query that returns, for both <code>LINEITEM_NATURAL</code> and <code>LINEITEM_SORTED</code>, the clustering depth on <code>l_orderkey</code> and on <code>l_shipdate</code> (four rows in all). Which table is best ordered by which column?</li>
+          <li>Run a query on <code>LINEITEM_NATURAL</code> that counts the lines for 100,000 consecutive order keys, and another that counts the lines shipped in a single week. Then write the history query that compares partitions scanned and partitions total. Explain the difference.</li>
+          <li>A dashboard computes the revenue for shipments by <code>AIR</code> in 1996 with <code>WHERE l_shipmode = 'AIR' AND YEAR(l_shipdate) = 1996</code> on <code>LINEITEM_SORTED</code>. Rewrite it so it can use pruning, run both, and compare the partitions scanned.</li>
+          <li>Write, but do not run, the statements to add a clustering key on <code>l_shipdate</code> to <code>LINEITEM_NATURAL</code>, to check how well it is clustered, to pause the background work, and to remove the key.</li>
+          <li>For each case, name the first tool you would try, and why: (a) a 5 TB events table queried one event ID at a time; (b) a 2 TB fact table always filtered by a date range, but loaded in customer order; (c) a dashboard that runs the same large aggregate hundreds of times a day; (d) a single nightly query that spills to remote storage.</li>
+          <li>Write the statements that remove everything this module created.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m10-solution" aria-labelledby="m10-sol-t">
+      <div class="part-head">
+        <h3 id="m10-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Compare your measurements with mine. The exact numbers will differ, and what matters is which side is larger.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m10_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE M10_WH;
+USE SCHEMA COURSE_DB.M10_PERFORMANCE;
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+-- Task 1: depth on both columns for both tables
+SELECT 'LINEITEM_NATURAL' AS tbl, '(l_orderkey)' AS cols,
+       info:total_partition_count::NUMBER AS partitions,
+       info:average_depth::NUMBER(10,2)   AS avg_depth
+FROM  (SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('LINEITEM_NATURAL', '(l_orderkey)')) AS info)
+UNION ALL
+SELECT 'LINEITEM_NATURAL', '(l_shipdate)',
+       info:total_partition_count::NUMBER, info:average_depth::NUMBER(10,2)
+FROM  (SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('LINEITEM_NATURAL', '(l_shipdate)')) AS info)
+UNION ALL
+SELECT 'LINEITEM_SORTED', '(l_orderkey)',
+       info:total_partition_count::NUMBER, info:average_depth::NUMBER(10,2)
+FROM  (SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('LINEITEM_SORTED', '(l_orderkey)')) AS info)
+UNION ALL
+SELECT 'LINEITEM_SORTED', '(l_shipdate)',
+       info:total_partition_count::NUMBER, info:average_depth::NUMBER(10,2)
+FROM  (SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('LINEITEM_SORTED', '(l_shipdate)')) AS info);
+
+-- Task 2: two filters on the same table, then the comparison
+SELECT COUNT(*) AS lines
+FROM   LINEITEM_NATURAL
+WHERE  l_orderkey BETWEEN 20000000 AND 20100000;
+
+SELECT COUNT(*) AS lines
+FROM   LINEITEM_NATURAL
+WHERE  l_shipdate &gt;= '1996-06-01' AND l_shipdate &lt; '1996-06-08';
+
+SELECT LEFT(query_text, 70) AS query_start,
+       partitions_scanned,
+       partitions_total,
+       ROUND(bytes_scanned / 1048576) AS mb_scanned
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 10))
+WHERE  query_text ILIKE 'SELECT COUNT(*) AS lines%FROM   LINEITEM_NATURAL%'
+ORDER BY start_time DESC
+LIMIT 2;
+
+-- Task 3: the original and the rewrite
+SELECT SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED
+WHERE  l_shipmode = 'AIR' AND YEAR(l_shipdate) = 1996;
+
+SELECT SUM(l_extendedprice) AS revenue
+FROM   LINEITEM_SORTED
+WHERE  l_shipmode = 'AIR'
+  AND  l_shipdate &gt;= '1996-01-01' AND l_shipdate &lt; '1997-01-01';
+
+-- Task 4: do not run. Add a key, check it, pause the work, remove the key
+-- ALTER TABLE LINEITEM_NATURAL CLUSTER BY (l_shipdate);
+-- SELECT SYSTEM$CLUSTERING_INFORMATION('LINEITEM_NATURAL');
+-- ALTER TABLE LINEITEM_NATURAL SUSPEND RECLUSTER;
+-- ALTER TABLE LINEITEM_NATURAL DROP CLUSTERING KEY;
+
+-- Task 6: clean up
+DROP TABLE IF EXISTS LINEITEM_CLUSTERED;
+DROP TABLE IF EXISTS LINEITEM_SORTED;
+DROP TABLE IF EXISTS LINEITEM_NATURAL;
+ALTER WAREHOUSE M10_WH SUSPEND;
+DROP WAREHOUSE IF EXISTS M10_WH;</code></pre>
+          </div>
+          <p><b>Task 1.</b> <code>LINEITEM_NATURAL</code> should be well ordered by <code>l_orderkey</code> and poorly ordered by <code>l_shipdate</code>, with a large depth. <code>LINEITEM_SORTED</code> should be the opposite, with a depth close to 1 on <code>l_shipdate</code>. A table can only be sorted well on a few columns at a time, which is exactly why you choose a clustering key carefully.</p>
+          <p><b>Task 2.</b> The order key range should scan a small fraction of the partitions, because the table is stored in that order. The one-week ship date filter should scan a large share, or almost all, of them, because each block holds a mixture of dates. Same table, same size of answer, very different cost.</p>
+          <p><b>Task 3.</b> The rewrite uses a range on the bare column. Compare the partitions scanned for the two versions on your own account, since how much the function version loses can depend on the release.</p>
+          <p><b>Task 5.</b> My first tools, with reasons: (a) search optimization, because a point lookup on a huge table is its use case. (b) A clustering key on the date column, or reloading the data in date order, because the filter column does not match the layout and the table is large enough to pay for it. (c) A materialized view or a dynamic table, so the aggregate is computed once, not hundreds of times. (d) A larger warehouse, because spilling means the step ran out of memory. Then I measure again to confirm.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m10-check" aria-labelledby="m10-check-t">
+      <div class="part-head"><h3 id="m10-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="Snowflake keeps the minimum and maximum of each column for every micro-partition, and uses them to skip blocks that cannot contain matching rows. That skipping is called pruning.">
+          <p>How does Snowflake decide it can skip a micro-partition when you filter on a column?</p>
+          <div class="opts">
+            <button type="button">It looks up the value in an index you created</button>
+            <button type="button">It compares your filter with the stored minimum and maximum for that block</button>
+            <button type="button">It reads the block and then discards it</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="A query that filters on a column the data is not ordered by must read almost every micro-partition. Where a large table is always filtered on that column, a clustering key can help, at the cost of background reclustering.">
+          <p>A selective filter still scans nearly every partition. What is the most likely reason?</p>
+          <div class="opts">
+            <button type="button">The warehouse is too small</button>
+            <button type="button">The result cache is turned off</button>
+            <button type="button">The data is not ordered by the filtered column</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="Automatic clustering reorganizes data in the background using serverless compute that is billed in credits, and the rewritten blocks add storage. It pays off mainly on very large, frequently read tables.">
+          <p>What is the ongoing cost of defining a clustering key?</p>
+          <div class="opts">
+            <button type="button">Background reclustering, which uses billed serverless compute and extra storage</button>
+            <button type="button">None, because it is only metadata</button>
+            <button type="button">A larger warehouse for every query</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain micro-partitions, pruning and clustering, and why layout decides speed.</li>
+          <li>Measure clustering with <code>SYSTEM$CLUSTERING_INFORMATION</code> and compare partitions scanned with partitions total.</li>
+          <li>Write filters and column lists that help Snowflake read less.</li>
+          <li>Read a Query Profile for pruning, spilling, queuing and join problems.</li>
+          <li>Choose between clustering, search optimization, materialized views, caches and a bigger warehouse.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-11.html">Module 11</a>, Cost Management and Monitoring. We learn where your credits go, set resource monitors, and use the usage views to catch problems early.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 10.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 11: Cost Management and Monitoring · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="11">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-11" aria-labelledby="m11-title">
+    <div class="m-head">
+      <span class="m-tag">Module 11</span>
+      <h2 id="m11-title">Cost Management and Monitoring</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Reads your own account's usage, plus a small <code>ORDERS</code> copy from <code>TPCH_SF1</code></li>
+        <li>Needs <code>ACCOUNTADMIN</code> for the usage views and resource monitors</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m11-intro">1 Introduction</a></li>
+        <li><a href="#m11-setup">2 Data setup</a></li>
+        <li><a href="#m11-walk">3 Walkthrough</a></li>
+        <li><a href="#m11-exercise">4 Exercise</a></li>
+        <li><a href="#m11-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m11-intro" aria-labelledby="m11-intro-t">
+      <div class="part-head">
+        <h3 id="m11-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 11. You have been creating warehouses, tasks and copies of big tables for ten modules, and I have kept reminding you to suspend things. This module explains why, and gives you the tools to see exactly where the money goes.</p>
+      <p class="say">Snowflake bills in credits. A credit is a unit of usage, and what a credit costs in money depends on your edition, your cloud region and your contract. Credits are the number you manage. Before you can control them, you need to know the five places they come from.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Cost</th><th>What you pay for</th><th>The usual surprise</th></tr></thead>
+          <tbody>
+            <tr><td>Compute</td><td>Virtual warehouses, per second while running, with a 60-second minimum each time they start.</td><td>A warehouse left running, or sized far above what the work needs.</td></tr>
+            <tr><td>Serverless features</td><td>Snowpipe, automatic clustering, search optimization, materialized views, serverless tasks and query acceleration, each billed by what it uses.</td><td>A background service quietly working on a table that changes all the time.</td></tr>
+            <tr><td>Cloud services</td><td>Query planning, metadata and security work. Only the part above 10% of your daily warehouse credits is billed.</td><td>Thousands of tiny queries, or heavy metadata commands, in a loop.</td></tr>
+            <tr><td>Storage</td><td>Compressed data per terabyte per month, including Time Travel, Fail-safe, changed data in clones, and staged files.</td><td>Old copies, long retention on busy tables, and forgotten files on stages.</td></tr>
+            <tr><td>Data transfer</td><td>Moving data out to another region or another cloud. Loading data in is free.</td><td>Cross-region sharing or unloading to a bucket elsewhere.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="say">For most teams, compute is the largest line by far, and idle time is the easiest part of it to remove. Use the estimator below to feel that. Set how many hours a day your warehouse is running and how many of those hours it is really busy. The rates I use are placeholders. Replace them with the figures from your own contract.</p>
+
+      <div class="calc">
+        <div class="calc-controls">
+          <div>
+            <label for="co-size">Warehouse size</label>
+            <select id="co-size">
+              <option value="1">X-Small</option>
+              <option value="2">Small</option>
+              <option value="4" selected>Medium</option>
+              <option value="8">Large</option>
+              <option value="16">X-Large</option>
+              <option value="32">2X-Large</option>
+              <option value="64">3X-Large</option>
+              <option value="128">4X-Large</option>
+            </select>
+          </div>
+          <div>
+            <label for="co-billed">Hours running per day: <span id="co-billed-out">12</span></label>
+            <input type="range" id="co-billed" min="1" max="24" step="1" value="12">
+          </div>
+          <div>
+            <label for="co-busy">Hours actually busy per day: <span id="co-busy-out">4</span></label>
+            <input type="range" id="co-busy" min="0" max="24" step="1" value="4">
+          </div>
+          <div>
+            <label for="co-days">Working days per month</label>
+            <input type="number" id="co-days" min="1" max="31" step="1" value="22">
+          </div>
+          <div>
+            <label for="co-price">Price per credit (placeholder)</label>
+            <input type="number" id="co-price" min="0" step="0.1" value="3">
+          </div>
+          <div>
+            <label for="co-tb">Stored data in TB</label>
+            <input type="number" id="co-tb" min="0" step="0.5" value="5">
+          </div>
+          <div>
+            <label for="co-tbprice">Storage price per TB per month (placeholder)</label>
+            <input type="number" id="co-tbprice" min="0" step="1" value="23">
+          </div>
+        </div>
+        <div class="calc-result" aria-live="polite">
+          <span class="calc-big" id="co-total">$0</span>
+          <span id="co-detail"></span>
+        </div>
+        <ul class="life-key" id="co-key"></ul>
+      </div>
+
+      <p class="say">Play with the two sliders. If the warehouse runs for twelve hours but is busy for four, two thirds of the compute bill is waiting. That is what auto-suspend, one warehouse per workload and right-sizing are for, and it is why Module 3 started where it did.</p>
+
+      <h4>Three layers of control</h4>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Tools</th><th>It answers</th></tr></thead>
+          <tbody>
+            <tr><td>Prevent</td><td>Auto-suspend, statement timeouts, right-sized warehouses, short retention on staging tables, transient tables.</td><td>How do I stop waste from happening?</td></tr>
+            <tr><td>Limit</td><td>Resource monitors on warehouses, and budgets with notifications.</td><td>What happens if something goes wrong anyway?</td></tr>
+            <tr><td>Observe</td><td>The usage views in the <code>SNOWFLAKE</code> database, query tags, and the cost pages in Snowsight.</td><td>Where did the credits go, and who used them?</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>Cost problems are quiet.</b> Nothing fails. A task nobody suspended, or a warehouse with a ten-hour auto-suspend, simply adds to the bill every day until someone looks.</li>
+        <li><b>Attribution builds trust.</b> When each team uses its own warehouse and tags its work, finance can see who spent what, and the conversation moves from blame to planning.</li>
+        <li><b>Guardrails beat vigilance.</b> A resource monitor works at 3 a.m. when nobody is watching. A good engineer sets one before the first incident.</li>
+        <li><b>Cost is a design input.</b> Many choices from earlier modules, such as retention, clustering, dynamic table lag and warehouse size, are really cost choices, and you now have the numbers to make them.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"How do you control and monitor Snowflake costs?" Here is my answer: "I work in three layers. To prevent waste, I use auto-suspend with a short idle time, right-size warehouses per workload, set statement timeouts, and use transient tables and short retention for staging data. To limit damage, I attach resource monitors to warehouses with notify and suspend thresholds, and I use budgets for serverless spend, which monitors do not cover. To observe, I query SNOWFLAKE.ACCOUNT_USAGE views such as WAREHOUSE_METERING_HISTORY, METERING_DAILY_HISTORY, QUERY_HISTORY and TABLE_STORAGE_METRICS, and I use query tags and separate warehouses to attribute cost to teams and jobs."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m11-setup" aria-labelledby="m11-setup-t">
+      <div class="part-head">
+        <h3 id="m11-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">Most of this module reads data that already exists, which is the usage Snowflake has recorded for your own account since Module 1. We add just two things: a small practice warehouse to attach a monitor to, and a table to run a few tagged queries against.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m11_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M11_COST;
+USE SCHEMA COURSE_DB.M11_COST;
+
+-- A practice warehouse that suspends quickly
+CREATE WAREHOUSE IF NOT EXISTS M11_WH
+  WAREHOUSE_SIZE      = 'XSMALL'
+  AUTO_SUSPEND        = 60
+  AUTO_RESUME         = TRUE
+  INITIALLY_SUSPENDED = TRUE
+  COMMENT             = 'Module 11 practice warehouse';
+USE WAREHOUSE M11_WH;
+
+-- A table of 1.5 million orders to query
+CREATE OR REPLACE TABLE ORDERS_COPY AS
+SELECT * FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS;
+
+-- The price per credit, as a session variable. Use your own contract rate here
+SET credit_price = 3.00;
+
+SELECT COUNT(*) AS orders FROM ORDERS_COPY;     -- expect 1500000</code></pre>
+      </div>
+      <p class="say">A note on freshness before we start. The usage views in the <code>SNOWFLAKE</code> database are not live. They can lag behind by anywhere from under an hour to a few hours, depending on the view. So the work you do in this module may not appear in them until later. Where I want instant answers, I use the query history function you already know from Module 1.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m11-walk" aria-labelledby="m11-walk-t">
+      <div class="part-head">
+        <h3 id="m11-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">We go from the big picture to the detail: where credits go, which warehouses use them, what storage costs, who is responsible, and then how to put guardrails in place.</p>
+
+      <h4><em>Step 1</em>Where do the credits go?</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;     -- the usage views need this role, or access granted to another one
+
+SELECT service_type,
+       ROUND(SUM(credits_used), 4)   AS credits_used,
+       ROUND(SUM(credits_billed), 4) AS credits_billed
+FROM   SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY
+WHERE  usage_date &gt;= DATEADD(day, -30, CURRENT_DATE())
+GROUP BY service_type
+ORDER BY credits_used DESC;</code></pre>
+      </div>
+      <p>Each row is a kind of spend. <code>WAREHOUSE_METERING</code> is your warehouses, and other types name the serverless features, such as <code>AUTO_CLUSTERING</code>, <code>PIPE</code> or <code>SERVERLESS_TASK</code>. The difference between used and billed is the cloud services allowance, which is why billed can be lower. If you have only been in the course for a few days, expect small numbers. What matters is learning to read the shape.</p>
+
+      <h4><em>Step 2</em>Which warehouses spend the most?</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">SELECT warehouse_name,
+       ROUND(SUM(credits_used_compute), 3)                  AS compute_credits,
+       ROUND(SUM(credits_used_cloud_services), 3)           AS cloud_services_credits,
+       ROUND(SUM(credits_used), 3)                          AS total_credits,
+       ROUND(SUM(credits_used) * $credit_price, 2)          AS estimated_cost
+FROM   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE  start_time &gt;= DATEADD(day, -30, CURRENT_TIMESTAMP())
+GROUP BY warehouse_name
+ORDER BY total_credits DESC;
+
+-- The daily trend, which is where a sudden jump shows up first
+SELECT start_time::DATE                AS usage_day,
+       ROUND(SUM(credits_used), 3)     AS credits
+FROM   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE  start_time &gt;= DATEADD(day, -14, CURRENT_TIMESTAMP())
+GROUP BY usage_day
+ORDER BY usage_day;</code></pre>
+      </div>
+      <p>The first query ranks your warehouses and puts a money figure beside them using the price variable from the setup. Look for your <code>M10_WH</code> from the last module, and for the Medium warehouse from Module 3. The daily trend is the chart I would put on a team dashboard. A flat line is healthy, and a step up is a question to ask.</p>
+
+      <h4><em>Step 3</em>What does storage cost?</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- Account-wide storage, day by day
+SELECT usage_date,
+       ROUND(storage_bytes  / POWER(1024, 4), 4) AS table_storage_tb,
+       ROUND(stage_bytes    / POWER(1024, 4), 4) AS stage_tb,
+       ROUND(failsafe_bytes / POWER(1024, 4), 4) AS failsafe_tb
+FROM   SNOWFLAKE.ACCOUNT_USAGE.STORAGE_USAGE
+ORDER BY usage_date DESC
+LIMIT 7;
+
+-- The biggest tables, split into the four kinds of storage you met in Module 6
+SELECT table_catalog || '.' || table_schema || '.' || table_name AS table_full_name,
+       ROUND(active_bytes              / POWER(1024, 3), 2) AS active_gb,
+       ROUND(time_travel_bytes         / POWER(1024, 3), 2) AS time_travel_gb,
+       ROUND(failsafe_bytes            / POWER(1024, 3), 2) AS failsafe_gb,
+       ROUND(retained_for_clone_bytes  / POWER(1024, 3), 2) AS clone_gb
+FROM   SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS
+WHERE  deleted = FALSE
+ORDER BY active_bytes + time_travel_bytes + failsafe_bytes + retained_for_clone_bytes DESC
+LIMIT 10;</code></pre>
+      </div>
+      <p>The second query is the one I run first on any account I inherit. If a table's Time Travel and Fail-safe columns are larger than its active data, that table changes a lot and keeps a long history, and a shorter retention or a transient table may save real money. Check your <code>LINEITEM</code> copies from Module 10 if you have not dropped them yet. Storage is cheap per terabyte, but forgotten storage never goes away on its own.</p>
+
+      <h4><em>Step 4</em>Who spent it? Tags and query history</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE M11_WH;
+USE SCHEMA COURSE_DB.M11_COST;
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+-- Two "teams" run work, each marking its queries with a tag
+ALTER SESSION SET QUERY_TAG = 'team=finance;job=month_end';
+SELECT o_orderpriority, ROUND(SUM(o_totalprice), 2) AS revenue
+FROM   ORDERS_COPY
+GROUP BY o_orderpriority;
+
+ALTER SESSION SET QUERY_TAG = 'team=marketing;job=campaign';
+SELECT o_orderstatus, COUNT(*) AS orders
+FROM   ORDERS_COPY
+GROUP BY o_orderstatus;
+
+ALTER SESSION UNSET QUERY_TAG;
+
+-- See it straight away, with the function that has no delay
+SELECT query_tag,
+       COUNT(*)                        AS queries,
+       ROUND(SUM(total_elapsed_time) / 1000, 2) AS seconds
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 50))
+WHERE  query_tag LIKE 'team=%'
+GROUP BY query_tag
+ORDER BY query_tag;
+
+-- The account-wide version of the same idea. It shows up after the usual delay
+USE ROLE ACCOUNTADMIN;
+SELECT query_tag,
+       warehouse_name,
+       COUNT(*)                                    AS queries,
+       ROUND(SUM(total_elapsed_time) / 1000 / 60, 2) AS minutes
+FROM   SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+WHERE  start_time &gt;= DATEADD(day, -7, CURRENT_TIMESTAMP())
+  AND  query_tag &lt;&gt; ''
+GROUP BY query_tag, warehouse_name
+ORDER BY minutes DESC;</code></pre>
+      </div>
+      <p>This is cost attribution in miniature. The tag is free text, so agree a format with your teams, and I like <code>team=...;job=...</code> because it is easy to split later. Together with one warehouse per team, tags let you answer "who spent it?" down to the job. Elapsed time is a stand-in for cost here, since credits are charged to the warehouse and not to each query.</p>
+
+      <h4><em>Step 5</em>Put a resource monitor on a warehouse</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+CREATE OR REPLACE RESOURCE MONITOR M11_MONITOR
+  WITH CREDIT_QUOTA    = 5                  -- credits allowed in each period
+       FREQUENCY       = MONTHLY            -- the period resets every month
+       START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 50  PERCENT DO NOTIFY             -- tell the account admins
+           ON 90  PERCENT DO SUSPEND            -- stop new queries, let running ones finish
+           ON 100 PERCENT DO SUSPEND_IMMEDIATE; -- cancel running queries too
+
+-- A monitor does nothing until it is attached
+ALTER WAREHOUSE M11_WH SET RESOURCE_MONITOR = M11_MONITOR;
+
+SHOW RESOURCE MONITORS LIKE 'M11%';
+
+SHOW WAREHOUSES LIKE 'M11_WH';
+SELECT "name", "size", "auto_suspend", "resource_monitor"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()));</code></pre>
+      </div>
+      <p>Read the three triggers as a ladder. At 50 percent you get a heads-up. At 90 percent the warehouse stops accepting new work but lets running queries finish, which avoids killing a nearly done job. At 100 percent anything still running is cancelled. There are two limits you must remember. A monitor only watches the warehouses attached to it, so the serverless features from earlier modules are not covered. And usage is checked periodically, so a runaway can overshoot the quota by a little. You can also attach a monitor to the whole account with <code>ALTER ACCOUNT SET RESOURCE_MONITOR</code>, which is a good safety net on top of per-warehouse ones.</p>
+
+      <h4><em>Step 6</em>Budgets in Snowsight</h4>
+      <p>Resource monitors act on warehouses. A budget watches a wider set of spending, including serverless features, and notifies people when the forecast crosses a limit you choose. You set it up in the interface.</p>
+      <ol class="lines">
+        <li>In Snowsight, open the admin area and find Cost Management. The labels move between releases.</li>
+        <li>Open the budgets page and create a budget with a monthly spending limit, in credits.</li>
+        <li>Add the objects it should watch, such as warehouses, databases or tables, and choose who gets notified by email.</li>
+        <li>Open the cost pages beside it and look at the spend by service and by warehouse. They draw the same data you queried in steps 1 and 2.</li>
+      </ol>
+      <p>My rule of thumb: monitors stop things, and budgets tell people. Use both.</p>
+
+      <h4><em>Step 7</em>A quick cost-hygiene audit</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+-- Warehouses: size, idle time and whether a monitor protects them
+SHOW WAREHOUSES;
+SELECT "name", "size", "auto_suspend", "resource_monitor"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "auto_suspend" DESC;
+
+-- Tables that keep more than a day of history, largest first
+SELECT table_catalog || '.' || table_schema || '.' || table_name AS table_full_name,
+       retention_time                       AS retention_days,
+       is_transient,
+       ROUND(bytes / POWER(1024, 3), 2)     AS size_gb
+FROM   SNOWFLAKE.ACCOUNT_USAGE.TABLES
+WHERE  deleted IS NULL
+  AND  retention_time &gt; 1
+ORDER BY bytes DESC
+LIMIT 10;</code></pre>
+      </div>
+      <p>In the first result, look at the <code>auto_suspend</code> column. A value of zero, an empty value, or anything over ten minutes deserves a reason. The second result lists the tables paying for long Time Travel. Some should, such as important finance tables. Many should not. Nobody has to be blamed, but somebody should decide.</p>
+
+      <h4><em>Step 8</em>Switch off what you built</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+ALTER WAREHOUSE M11_WH UNSET RESOURCE_MONITOR;
+DROP RESOURCE MONITOR IF EXISTS M11_MONITOR;
+
+-- Also worth doing now, from earlier modules, if you have not already:
+-- ALTER TASK COURSE_DB.M9_PIPELINES.T_MERGE_ORDERS SUSPEND;
+-- ALTER DYNAMIC TABLE COURSE_DB.M9_PIPELINES.DT_REVENUE_BY_PRIORITY SUSPEND;
+-- ALTER WAREHOUSE M10_WH SUSPEND;</code></pre>
+      </div>
+      <p>The commented lines are the ones I would most like you to check, because tasks and dynamic tables keep running by themselves. If one of them is still running, step 1 is where you will see it.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m11-exercise" aria-labelledby="m11-ex-t">
+      <div class="part-head">
+        <h3 id="m11-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">You have just been hired as the person who watches the bill. Work through your first week, using the objects from this module.</p>
+      <div class="task">
+        <h4>Your first week on the cost desk</h4>
+        <ol>
+          <li>Write a query for the five warehouses that used the most credits in the last 30 days. Show compute credits, cloud services credits, total credits, estimated cost using <code>$credit_price</code>, and each warehouse's percentage of all warehouse credits.</li>
+          <li>Create a weekly resource monitor called <code>M11_EX_MONITOR</code> with a quota of 2 credits, a notification at 60 percent and a suspend at 100 percent. Attach it to <code>M11_WH</code>, and prove the assignment with a query.</li>
+          <li>Tag two queries on <code>ORDERS_COPY</code> with <code>team=exercise;job=a</code> and <code>team=exercise;job=b</code>. Then write one query that shows each tag with its number of queries and its total seconds, using the history function with no delay.</li>
+          <li>List the ten tables with the most total storage, counting active, Time Travel, Fail-safe and clone bytes. Add a column that flags a table as <code>REVIEW</code> when its Time Travel plus Fail-safe is larger than its active data.</li>
+          <li>Write an audit query for warehouses that auto-suspend after more than 5 minutes, or never.</li>
+          <li>Write the statements that remove everything you created in this module.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m11-solution" aria-labelledby="m11-sol-t">
+      <div class="part-head">
+        <h3 id="m11-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">Your numbers will be different from mine, because they come from your own account. Compare the queries and the shape of the results.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m11_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+SET credit_price = 3.00;
+
+-- Task 1: the five biggest warehouses, with their share of the total
+SELECT warehouse_name,
+       ROUND(SUM(credits_used_compute), 2)         AS compute_credits,
+       ROUND(SUM(credits_used_cloud_services), 2)  AS cloud_services_credits,
+       ROUND(SUM(credits_used), 2)                 AS total_credits,
+       ROUND(SUM(credits_used) * $credit_price, 2) AS estimated_cost,
+       ROUND(100 * RATIO_TO_REPORT(SUM(credits_used)) OVER (), 1) AS pct_of_total
+FROM   SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE  start_time &gt;= DATEADD(day, -30, CURRENT_TIMESTAMP())
+GROUP BY warehouse_name
+ORDER BY total_credits DESC
+LIMIT 5;
+
+-- Task 2: a weekly monitor, attached and checked
+CREATE OR REPLACE RESOURCE MONITOR M11_EX_MONITOR
+  WITH CREDIT_QUOTA    = 2
+       FREQUENCY       = WEEKLY
+       START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 60  PERCENT DO NOTIFY
+           ON 100 PERCENT DO SUSPEND;
+
+ALTER WAREHOUSE M11_WH SET RESOURCE_MONITOR = M11_EX_MONITOR;
+
+SHOW WAREHOUSES LIKE 'M11_WH';
+SELECT "name", "resource_monitor" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+-- Task 3: two tagged queries, then the summary by tag
+USE ROLE SYSADMIN;
+USE WAREHOUSE M11_WH;
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+ALTER SESSION SET QUERY_TAG = 'team=exercise;job=a';
+SELECT o_orderpriority, SUM(o_totalprice) AS revenue
+FROM   COURSE_DB.M11_COST.ORDERS_COPY
+GROUP BY o_orderpriority;
+
+ALTER SESSION SET QUERY_TAG = 'team=exercise;job=b';
+SELECT o_orderstatus, COUNT(*) AS orders
+FROM   COURSE_DB.M11_COST.ORDERS_COPY
+GROUP BY o_orderstatus;
+
+ALTER SESSION UNSET QUERY_TAG;
+
+SELECT query_tag,
+       COUNT(*)                                 AS queries,
+       ROUND(SUM(total_elapsed_time) / 1000, 2) AS seconds
+FROM   TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT =&gt; 50))
+WHERE  query_tag LIKE 'team=exercise%'
+GROUP BY query_tag
+ORDER BY query_tag;
+
+-- Task 4: the ten largest tables, flagged when history outweighs data
+USE ROLE ACCOUNTADMIN;
+SELECT table_catalog || '.' || table_schema || '.' || table_name AS table_full_name,
+       ROUND((active_bytes + time_travel_bytes + failsafe_bytes + retained_for_clone_bytes)
+             / POWER(1024, 3), 2)                                AS total_gb,
+       ROUND(active_bytes / POWER(1024, 3), 2)                   AS active_gb,
+       CASE WHEN time_travel_bytes + failsafe_bytes &gt; active_bytes
+            THEN 'REVIEW' ELSE 'ok' END                          AS flag
+FROM   SNOWFLAKE.ACCOUNT_USAGE.TABLE_STORAGE_METRICS
+WHERE  deleted = FALSE
+ORDER BY total_gb DESC
+LIMIT 10;
+
+-- Task 5: warehouses that wait too long to suspend, or never do
+SHOW WAREHOUSES;
+SELECT "name", "size", "auto_suspend"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+WHERE  "auto_suspend" IS NULL OR "auto_suspend" = 0 OR "auto_suspend" &gt; 300
+ORDER BY "auto_suspend" DESC;
+
+-- Task 6: clean up
+ALTER WAREHOUSE M11_WH UNSET RESOURCE_MONITOR;
+DROP RESOURCE MONITOR IF EXISTS M11_EX_MONITOR;
+DROP RESOURCE MONITOR IF EXISTS M11_MONITOR;
+USE ROLE SYSADMIN;
+DROP TABLE IF EXISTS COURSE_DB.M11_COST.ORDERS_COPY;
+DROP WAREHOUSE IF EXISTS M11_WH;</code></pre>
+          </div>
+          <p><b>Task 1.</b> The window function runs after the grouping, so <code>pct_of_total</code> is each warehouse's share of all warehouse credits, even though only five rows are shown. If your account is new, you may see only a few warehouses.</p>
+          <p><b>Task 2.</b> Attaching a second monitor to the warehouse replaces the first one, because a warehouse can have only one monitor. That is why the cleanup removes both.</p>
+          <p><b>Task 3.</b> The history function has no delay, so you see your tags at once. The same data reaches <code>ACCOUNT_USAGE.QUERY_HISTORY</code> later, and from there you can cover the whole account.</p>
+          <p><b>Task 5.</b> Warehouses that never suspend may show an empty value or zero, depending on how they were created, so the query checks for both. Each one that shows up should have a written reason.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m11-check" aria-labelledby="m11-check-t">
+      <div class="part-head"><h3 id="m11-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="0" data-why="SUSPEND stops the warehouse from accepting new queries and lets the ones already running finish. SUSPEND_IMMEDIATE cancels running queries as well.">
+          <p>A resource monitor trigger says <code>DO SUSPEND</code>. What happens to queries that are already running when it fires?</p>
+          <div class="opts">
+            <button type="button">They are allowed to finish</button>
+            <button type="button">They are cancelled immediately</button>
+            <button type="button">They are moved to another warehouse</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="A resource monitor watches the warehouses attached to it. Serverless features such as automatic clustering and Snowpipe are not covered, so a budget with notifications is the tool for those.">
+          <p>Which spending can a resource monitor not stop?</p>
+          <div class="opts">
+            <button type="button">A warehouse that has been attached to it</button>
+            <button type="button">A warehouse that is running a very long query</button>
+            <button type="button">Serverless features such as automatic clustering and Snowpipe</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="1" data-why="The views in SNOWFLAKE.ACCOUNT_USAGE are not live. They can lag by anywhere from under an hour to a few hours, so for instant answers use the query history table functions.">
+          <p>You run a heavy query and look for it in <code>ACCOUNT_USAGE.QUERY_HISTORY</code> a minute later. What should you expect?</p>
+          <div class="opts">
+            <button type="button">It is there immediately</button>
+            <button type="button">It may not appear for up to a few hours</button>
+            <button type="button">It is never recorded there</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Name the five sources of Snowflake cost and the usual surprise behind each.</li>
+          <li>Find where credits go with the metering and storage views, and read the daily trend.</li>
+          <li>Attribute spend with warehouses and query tags.</li>
+          <li>Create a resource monitor, attach it to a warehouse, and explain what it does and does not cover.</li>
+          <li>Run a quick audit for idle-time and retention waste.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-12.html">Module 12</a>, Table Types and Data Lake Features. We compare permanent, transient and temporary tables, secure views, external tables and Iceberg tables.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 11.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

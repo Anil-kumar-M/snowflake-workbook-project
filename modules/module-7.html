@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module 7: Data Sharing and Collaboration · Snowflake Workbook</title>
+<script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-page="module" data-root="../" data-module="7">
+<a class="skip" href="#top">Skip to content</a>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../index.html"><i aria-hidden="true"></i><span><span class="brand-sf">Snowflake </span>Workbook</span></a>
+    <div class="bar-actions">
+      <button class="bar-btn" type="button" id="search-open" aria-haspopup="dialog" title="Search (press / or Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="lbl">Search</span><kbd>/</kbd>
+      </button>
+      <button class="bar-btn outline-toggle" type="button" aria-controls="course-pane" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="lbl">Course outline</span>
+      </button>
+      <a class="bar-link" href="../projects.html">Projects</a>
+      <button class="bar-btn" type="button" id="theme-toggle" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+<div class="course-backdrop" aria-hidden="true"></div>
+<aside class="course-pane" id="course-pane" aria-label="Course outline" aria-hidden="true">
+  <div class="course-pane-head"><h2>Course content</h2><button class="pane-close" type="button" aria-label="Close course outline">&times;</button></div>
+  <div class="course-progress">
+    <div>Course progress: <strong id="course-progress-text">0 of 17 modules complete</strong></div>
+    <div class="track"><i id="course-progress-bar"></i></div>
+    <a class="btn-sm primary" id="resume-link" href="../modules/module-1.html">Start Module 1</a>
+  </div>
+  <nav class="course-outline" id="course-outline" aria-label="Modules"></nav>
+  <div class="course-foot"><button type="button" class="link-btn" id="reset-progress">Reset my progress</button></div>
+</aside>
+<main class="wrap" id="top">
+  <article id="module-7" aria-labelledby="m7-title">
+    <div class="m-head">
+      <span class="m-tag">Module 7</span>
+      <h2 id="m7-title">Data Sharing and Collaboration</h2>
+      <ul class="m-meta">
+        <li>About 60 minutes</li>
+        <li>Uses <code>ORDERS</code>, <code>CUSTOMER</code>, <code>NATION</code> and <code>REGION</code> from <code>TPCH_SF1</code></li>
+        <li>Needs <code>ACCOUNTADMIN</code> for the sharing steps. A second account is optional</li>
+      </ul>
+      <ul class="toc">
+        <li><a href="#m7-intro">1 Introduction</a></li>
+        <li><a href="#m7-setup">2 Data setup</a></li>
+        <li><a href="#m7-walk">3 Walkthrough</a></li>
+        <li><a href="#m7-exercise">4 Exercise</a></li>
+        <li><a href="#m7-solution">5 Solution</a></li>
+      </ul>
+    </div>
+
+    <!-- PART 1 -->
+    <section class="part" id="m7-intro" aria-labelledby="m7-intro-t">
+      <div class="part-head">
+        <h3 id="m7-intro-t"><small>Part 1 of 5</small>Tutor's Introduction</h3>
+        <label class="done"><input type="checkbox" data-part="1"> Mark as done</label>
+      </div>
+      <p class="say">Welcome to Module 7. Let me start with a surprise. You have been a data sharing consumer since Module 1. The <code>SNOWFLAKE_SAMPLE_DATA</code> database you have been querying is not stored in your account. It is a share, and your account reads it in place.</p>
+      <p class="say">That is the whole idea of this module. The usual way to give data to a partner is to export files, send them over, and let them load their own copy. The copy is stale the moment it lands, and now two teams maintain two pipelines. In Snowflake, the provider grants access to live objects and the consumer queries them directly. Nothing is exported and nothing is copied.</p>
+      <p class="say">Tap each way of getting data to someone, and compare who pays for what.</p>
+
+      <div class="explore">
+        <div class="chips" role="group" aria-label="Ways to share data">
+          <button type="button" class="lchip schip" data-n="0" aria-pressed="true"><b>Share to a Snowflake account</b><span>The core feature</span></button>
+          <button type="button" class="lchip schip" data-n="1" aria-pressed="false"><b>Reader account</b><span>For people with no Snowflake</span></button>
+          <button type="button" class="lchip schip" data-n="2" aria-pressed="false"><b>Free Marketplace listing</b><span>Public datasets</span></button>
+          <button type="button" class="lchip schip" data-n="3" aria-pressed="false"><b>Paid Marketplace listing</b><span>Commercial data products</span></button>
+          <button type="button" class="lchip schip" data-n="4" aria-pressed="false"><b>Files and FTP</b><span>The old way</span></button>
+        </div>
+        <div class="detail" id="share-detail" aria-live="polite"></div>
+      </div>
+
+      <h4>How a share works</h4>
+      <p class="say">A share is a named object that holds a list of grants. You add a database, a schema and the specific objects you want to expose, and then you name the accounts that may use it. The consumer creates a read-only database from the share. It looks like any other database to them, but it points at your data.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Can go into a share</th><th>Cannot</th></tr></thead>
+          <tbody>
+            <tr><td>Tables, secure views, secure materialized views, secure functions</td><td>Ordinary views. Only secure views can be shared.</td></tr>
+            <tr><td>Whole schemas of tables, when you grant them</td><td>Anything you did not grant. The consumer sees nothing else in your database.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="say">A secure view is a view whose definition and internals are hidden from everyone but its owner. Snowflake also skips certain optimizations on it so that the view cannot leak rows through clever filters. That makes it the right tool for sharing a slice of a table. The cost is that a secure view can run a little slower than an ordinary one.</p>
+
+      <h4>Why this matters in the real world</h4>
+      <ul class="why">
+        <li><b>The data is always current.</b> When you load new rows, every consumer sees them on their next query. There is nothing to refresh and nothing to re-send.</li>
+        <li><b>Access can be withdrawn instantly.</b> Remove an account or revoke a grant and access ends. You never have to chase a file that someone already downloaded.</li>
+        <li><b>Storage is not duplicated.</b> You pay for the data once. The consumer pays only for the compute they use to query it.</li>
+        <li><b>It crosses region and cloud boundaries with extra steps.</b> A direct share works inside one cloud region. To reach another region or another cloud, you use a listing with auto-fulfillment or replicate the data, which can add storage and transfer cost.</li>
+        <li><b>Consumers cannot change your data.</b> A shared database is read-only. It cannot be re-shared, cloned or used with Time Travel by the consumer.</li>
+      </ul>
+
+      <div class="note warm">
+        <b class="lbl">Interview angle</b>
+        <p>"How does Snowflake data sharing work, and does it copy data?" Here is my answer: "No data is copied or moved. The provider creates a share and grants it access to specific objects, such as tables or secure views, and then adds the consumer accounts. The consumer creates a read-only database from the share and queries the provider's live data using their own warehouse. The provider pays for storage and the consumer pays for compute. For consumers without Snowflake, the provider can create a reader account and pay for their compute. For multi-tenant sharing, I put the row filter in a secure view using CURRENT_ACCOUNT()."</p>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section class="part" id="m7-setup" aria-labelledby="m7-setup-t">
+      <div class="part-head">
+        <h3 id="m7-setup-t"><small>Part 2 of 5</small>Sample Data Setup</h3>
+        <label class="done"><input type="checkbox" data-part="2"> Mark as done</label>
+      </div>
+      <p class="say">You probably do not have a second Snowflake account to share with, and that is fine. We can build everything on the provider side and test the row filtering in your own account. Let's imagine you sell order data to regional partners, and each partner may only see their own region.</p>
+
+      <div class="code">
+        <div class="code-bar"><span>m7_setup.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+
+CREATE DATABASE IF NOT EXISTS COURSE_DB;
+CREATE SCHEMA   IF NOT EXISTS COURSE_DB.M7_SHARING;
+USE SCHEMA COURSE_DB.M7_SHARING;
+
+-- 1. The data we would like to sell: 1995 orders, with the customer's region on each row
+CREATE OR REPLACE TABLE ORDER_FACTS AS
+SELECT o.o_orderkey    AS order_id,
+       o.o_orderdate   AS order_date,
+       r.r_name        AS region_name,
+       n.n_name        AS nation_name,
+       c.c_mktsegment  AS segment,
+       o.o_totalprice  AS total_price
+FROM   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.ORDERS   AS o
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.CUSTOMER AS c ON o.o_custkey   = c.c_custkey
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.NATION   AS n ON c.c_nationkey = n.n_nationkey
+JOIN   SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.REGION   AS r ON n.n_regionkey = r.r_regionkey
+WHERE  o.o_orderdate &gt;= '1995-01-01'
+  AND  o.o_orderdate &lt;  '1996-01-01';
+
+-- 2. A control table: which account may see which region
+--    We put our own account in it, so we can test as if we were the partner
+CREATE OR REPLACE TABLE PARTNER_ACCESS (
+  account_locator VARCHAR,
+  partner_name    VARCHAR,
+  region_name     VARCHAR
+);
+INSERT INTO PARTNER_ACCESS
+  SELECT CURRENT_ACCOUNT(), 'Practice partner', 'EUROPE';
+
+-- 3. An ordinary view that filters by that table
+CREATE OR REPLACE VIEW V_PLAIN_SALES AS
+SELECT f.*
+FROM   ORDER_FACTS   AS f
+JOIN   PARTNER_ACCESS AS a ON f.region_name = a.region_name
+WHERE  a.account_locator = CURRENT_ACCOUNT();
+
+-- 4. The same logic as a secure view, which is the kind that can be shared
+CREATE OR REPLACE SECURE VIEW V_PARTNER_SALES AS
+SELECT f.*
+FROM   ORDER_FACTS   AS f
+JOIN   PARTNER_ACCESS AS a ON f.region_name = a.region_name
+WHERE  a.account_locator = CURRENT_ACCOUNT();
+
+-- 5. Check what we built
+SELECT region_name, COUNT(*) AS orders
+FROM   ORDER_FACTS
+GROUP BY region_name
+ORDER BY region_name;                  -- five regions, roughly 230,000 orders in total
+
+SELECT * FROM PARTNER_ACCESS;          -- one row: your account and EUROPE</code></pre>
+      </div>
+      <p class="say">The trick is on the line <code>a.account_locator = CURRENT_ACCOUNT()</code>. When a consumer queries a shared secure view, <code>CURRENT_ACCOUNT()</code> returns the consumer's account, not yours. So one view, and one control table, can serve every partner and show each one only their rows. In your own account it returns your locator, which is why our test row works.</p>
+    </section>
+
+    <!-- PART 3 -->
+    <section class="part" id="m7-walk" aria-labelledby="m7-walk-t">
+      <div class="part-head">
+        <h3 id="m7-walk-t"><small>Part 3 of 5</small>Guided Walkthrough</h3>
+        <label class="done"><input type="checkbox" data-part="3"> Mark as done</label>
+      </div>
+      <p class="say">We work as the provider for most of this module. Run the steps in order.</p>
+
+      <h4><em>Step 1</em>Spot the share you already use</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_1.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;     -- sharing needs the CREATE SHARE privilege, which this role has
+
+SHOW SHARES;
+
+-- Show everything the command returned
+SELECT * FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+-- Which account are we, in the two naming schemes?
+SELECT CURRENT_ORGANIZATION_NAME() AS org,
+       CURRENT_ACCOUNT_NAME()      AS account_name,
+       CURRENT_ACCOUNT()           AS account_locator;</code></pre>
+      </div>
+      <p>Look for a row whose kind is <code>INBOUND</code> and whose database is <code>SNOWFLAKE_SAMPLE_DATA</code>. That is the share Snowflake itself provides. Anything you share outward shows as <code>OUTBOUND</code>. Notice the two ways of naming an account. The organization and account name pair is the modern form, and the locator is the older short ID. You will need whichever one your partner gives you.</p>
+
+      <h4><em>Step 2</em>Secure view or plain view?</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_2.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M7_SHARING;
+
+SHOW VIEWS IN SCHEMA COURSE_DB.M7_SHARING;
+
+SELECT "name", "is_secure"
+FROM   TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+ORDER BY "name";
+
+-- As the owner, you can still read the definitions
+SELECT GET_DDL('VIEW', 'COURSE_DB.M7_SHARING.V_PARTNER_SALES') AS definition;
+
+-- Both views return the same rows for us
+SELECT 'plain'  AS view_type, COUNT(*) AS orders FROM V_PLAIN_SALES
+UNION ALL
+SELECT 'secure',              COUNT(*)           FROM V_PARTNER_SALES;</code></pre>
+      </div>
+      <p>The two views behave the same for you, because you own them. The difference is what a consumer can do. They cannot read a secure view's definition and they cannot use query tricks to infer hidden rows. For the plain view, neither is guaranteed, which is why Snowflake will not let you share it. We will prove that in step 4.</p>
+
+      <h4><em>Step 3</em>Watch the filter work</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_3.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- What the "partner" sees right now: only EUROPE
+SELECT region_name, COUNT(*) AS orders, ROUND(SUM(total_price), 2) AS revenue
+FROM   V_PARTNER_SALES
+GROUP BY region_name;
+
+-- Change what this partner is allowed to see. No views were touched
+UPDATE PARTNER_ACCESS SET region_name = 'ASIA';
+
+SELECT region_name, COUNT(*) AS orders, ROUND(SUM(total_price), 2) AS revenue
+FROM   V_PARTNER_SALES
+GROUP BY region_name;
+
+-- A row for some other account. We should never see it
+INSERT INTO PARTNER_ACCESS VALUES ('XY12345', 'Another partner', 'AFRICA');
+
+SELECT region_name, COUNT(*) AS orders
+FROM   V_PARTNER_SALES
+GROUP BY region_name;                -- still only ASIA</code></pre>
+      </div>
+      <p>This is the heart of multi-tenant sharing. You grant one view to the share, and the control table decides which rows each account gets. Changing a partner's access is a one-row update, and it takes effect on their very next query. The partner never sees the other partner's row or the control table itself.</p>
+
+      <h4><em>Step 4</em>Create a share</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_4.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+-- 1. The share is an empty container to begin with
+CREATE OR REPLACE SHARE M7_PARTNER_SHARE
+  COMMENT = 'Module 7 practice share';
+
+-- 2. A consumer needs USAGE on the database and schema to reach anything inside
+GRANT USAGE ON DATABASE COURSE_DB                  TO SHARE M7_PARTNER_SHARE;
+GRANT USAGE ON SCHEMA   COURSE_DB.M7_SHARING       TO SHARE M7_PARTNER_SHARE;
+
+-- 3. Expose only the secure view. The tables behind it stay hidden
+GRANT SELECT ON VIEW COURSE_DB.M7_SHARING.V_PARTNER_SALES TO SHARE M7_PARTNER_SHARE;
+
+-- 4. Check what the share contains
+SHOW GRANTS TO SHARE M7_PARTNER_SHARE;
+
+-- 5. Now try the plain view. This should be refused
+GRANT SELECT ON VIEW COURSE_DB.M7_SHARING.V_PLAIN_SALES TO SHARE M7_PARTNER_SHARE;</code></pre>
+      </div>
+      <p>The last statement fails with a message that only secure views can be shared. That is the safety net working. In a real project I would keep shared objects in a dedicated database, so that a careless <code>GRANT USAGE</code> never exposes anything you did not mean to.</p>
+
+      <h4><em>Step 5</em>Add a consumer, and what they do (read only)</h4>
+      <p>This step needs a second Snowflake account, so read it and do not run it. You need the consumer's organization and account name.</p>
+      <div class="code">
+        <div class="code-bar"><span>step_5.sql (read only)</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- PROVIDER: name the accounts allowed to use the share
+ALTER SHARE M7_PARTNER_SHARE ADD ACCOUNTS = &lt;consumer_org&gt;.&lt;consumer_account&gt;;
+
+-- CONSUMER: sign in to the other account as ACCOUNTADMIN and look for inbound shares
+SHOW SHARES;
+
+-- CONSUMER: build a read-only database from the share
+CREATE DATABASE PARTNER_SALES
+  FROM SHARE &lt;provider_org&gt;.&lt;provider_account&gt;.M7_PARTNER_SHARE;
+
+-- CONSUMER: hand access to the roles that need it
+GRANT IMPORTED PRIVILEGES ON DATABASE PARTNER_SALES TO ROLE ANALYST;
+
+-- CONSUMER: query it with the consumer's own warehouse
+SELECT region_name, COUNT(*) AS orders
+FROM   PARTNER_SALES.M7_SHARING.V_PARTNER_SALES
+GROUP BY region_name;</code></pre>
+      </div>
+      <p>See how little the consumer does. One <code>CREATE DATABASE</code>, one grant, and they are querying live data. Inside that query, <code>CURRENT_ACCOUNT()</code> is the consumer's own locator, so the secure view returns only the region you mapped to them. If their locator is not in your control table, the view returns no rows at all.</p>
+
+      <h4><em>Step 6</em>Reader accounts for people without Snowflake (read only)</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_6.sql (read only)</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">-- PROVIDER: create an account that you own and manage for a customer
+CREATE MANAGED ACCOUNT PARTNER_READER
+  ADMIN_NAME     = 'reader_admin',
+  ADMIN_PASSWORD = '&lt;choose-a-strong-password&gt;',
+  TYPE           = READER,
+  COMMENT        = 'For a partner without a Snowflake account';
+
+-- The reader account appears with a locator. Add that to the share
+SHOW MANAGED ACCOUNTS;
+ALTER SHARE M7_PARTNER_SHARE ADD ACCOUNTS = &lt;reader_account_locator&gt;;</code></pre>
+      </div>
+      <p>A reader account is a small Snowflake account that you create and pay for. Your partner signs in to it, creates warehouses and queries your data, and you are billed for their compute. Use it when the other side has no Snowflake contract, and put a resource monitor on it, as we do in Module 11, so a curious analyst cannot run up your bill.</p>
+
+      <h4><em>Step 7</em>Take something from the Marketplace</h4>
+      <p>The Marketplace is the public directory of data that providers have published as listings. Try it now, because it takes two minutes and it is free to browse.</p>
+      <ol class="lines">
+        <li>In Snowsight, open the data products area and choose Marketplace. The menu names move around between releases.</li>
+        <li>Search for a topic you like, such as weather, demographics or geography, and filter for free listings.</li>
+        <li>Open a listing and read its description, its sample queries and its refresh frequency. Pick one that is free and instant.</li>
+        <li>Choose Get. You can rename the database it creates, and decide which roles can use it.</li>
+        <li>Open the new database from the Data menu, or explore it in SQL as below.</li>
+      </ol>
+      <div class="code">
+        <div class="code-bar"><span>step_7.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+SHOW DATABASES;                                  -- your new database appears here
+
+-- Replace the placeholders with the names from your listing
+SHOW SCHEMAS IN DATABASE &lt;listing_database&gt;;
+SHOW TABLES  IN SCHEMA   &lt;listing_database&gt;.&lt;schema&gt;;
+
+SELECT * FROM &lt;listing_database&gt;.&lt;schema&gt;.&lt;table&gt; LIMIT 10;</code></pre>
+      </div>
+      <p>Whatever you picked is now queryable next to your own tables, so you can join it to anything we built in earlier modules. Check two things before you rely on a listing. One is how often the provider refreshes it, and the other is its terms. Free to get does not always mean free to use for any purpose.</p>
+
+      <h4><em>Step 8</em>Withdraw access and clean up</h4>
+      <div class="code">
+        <div class="code-bar"><span>step_8.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE ACCOUNTADMIN;
+
+-- Take one object out of the share. Consumers lose it immediately
+REVOKE SELECT ON VIEW COURSE_DB.M7_SHARING.V_PARTNER_SALES FROM SHARE M7_PARTNER_SHARE;
+SHOW GRANTS TO SHARE M7_PARTNER_SHARE;
+
+-- Stop sharing altogether
+DROP SHARE M7_PARTNER_SHARE;
+
+-- If you took a Marketplace listing and no longer want it
+-- DROP DATABASE &lt;listing_database&gt;;</code></pre>
+      </div>
+      <p>This is the other half of the story. Removing access is one statement and it takes effect straight away, whether you share with one partner or fifty. Nothing sits in anyone else's storage waiting to be cleaned up.</p>
+    </section>
+
+    <!-- PART 4 -->
+    <section class="part" id="m7-exercise" aria-labelledby="m7-ex-t">
+      <div class="part-head">
+        <h3 id="m7-ex-t"><small>Part 4 of 5</small>Candidate Exercise</h3>
+        <label class="done"><input type="checkbox" data-part="4"> Mark as done</label>
+      </div>
+      <p class="say">Your turn. You are the provider, and a second partner wants a summary instead of raw orders. Everything here works in a single account.</p>
+      <div class="task">
+        <h4>Share a summary safely</h4>
+        <ol>
+          <li>Reset <code>PARTNER_ACCESS</code> so that it holds exactly one row for your own account, with the region <code>EUROPE</code>. Then add a second row for your account with the region <code>AMERICA</code>. Prove that <code>V_PARTNER_SALES</code> now returns both regions.</li>
+          <li>Create a secure view <code>V_PARTNER_SEGMENTS</code>. For the regions the current account is allowed to see, it should return region, segment, the number of orders and the revenue rounded to 2 decimals. It must not show individual orders. Check that <code>SHOW VIEWS</code> lists it as secure.</li>
+          <li>Create a share called <code>M7_EX_SHARE</code> as <code>ACCOUNTADMIN</code>. Put both secure views in it, with the grants a consumer needs to reach them, and list the share's grants.</li>
+          <li>Try to add <code>V_PLAIN_SALES</code> to the same share. Write down what happens and why.</li>
+          <li>Remove <code>V_PARTNER_SEGMENTS</code> from the share, and then drop the share.</li>
+          <li>Write, but do not run, the two statements a consumer account would use to turn your share into a database called <code>EX_PARTNER</code> and let the role <code>ANALYST</code> read it.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 5 -->
+    <section class="part" id="m7-solution" aria-labelledby="m7-sol-t">
+      <div class="part-head">
+        <h3 id="m7-sol-t"><small>Part 5 of 5</small>Tutor's Solution</h3>
+        <label class="done"><input type="checkbox" data-part="5"> Mark as done</label>
+      </div>
+      <p class="say">When your share lists the grants you expect, compare it with mine.</p>
+      <details class="reveal">
+        <summary>Reveal solution</summary>
+        <div class="inner">
+          <div class="code">
+            <div class="code-bar"><span>m7_solution.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA COURSE_DB.M7_SHARING;
+
+-- Task 1: one EUROPE row for us, then add AMERICA
+DELETE FROM PARTNER_ACCESS;
+INSERT INTO PARTNER_ACCESS
+  SELECT CURRENT_ACCOUNT(), 'Practice partner', 'EUROPE';
+INSERT INTO PARTNER_ACCESS
+  SELECT CURRENT_ACCOUNT(), 'Practice partner', 'AMERICA';
+
+SELECT region_name, COUNT(*) AS orders
+FROM   V_PARTNER_SALES
+GROUP BY region_name
+ORDER BY region_name;                       -- AMERICA and EUROPE
+
+-- Task 2: a summary only, as a secure view
+CREATE OR REPLACE SECURE VIEW V_PARTNER_SEGMENTS AS
+SELECT f.region_name,
+       f.segment,
+       COUNT(*)                   AS orders,
+       ROUND(SUM(f.total_price), 2) AS revenue
+FROM   ORDER_FACTS    AS f
+JOIN   PARTNER_ACCESS AS a ON f.region_name = a.region_name
+WHERE  a.account_locator = CURRENT_ACCOUNT()
+GROUP BY f.region_name, f.segment;
+
+SHOW VIEWS LIKE 'V_PARTNER%' IN SCHEMA COURSE_DB.M7_SHARING;
+SELECT "name", "is_secure" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+-- Task 3: build the share
+USE ROLE ACCOUNTADMIN;
+
+CREATE OR REPLACE SHARE M7_EX_SHARE;
+GRANT USAGE  ON DATABASE COURSE_DB                              TO SHARE M7_EX_SHARE;
+GRANT USAGE  ON SCHEMA   COURSE_DB.M7_SHARING                   TO SHARE M7_EX_SHARE;
+GRANT SELECT ON VIEW     COURSE_DB.M7_SHARING.V_PARTNER_SALES    TO SHARE M7_EX_SHARE;
+GRANT SELECT ON VIEW     COURSE_DB.M7_SHARING.V_PARTNER_SEGMENTS TO SHARE M7_EX_SHARE;
+SHOW GRANTS TO SHARE M7_EX_SHARE;
+
+-- Task 4: expect an error, because this view is not secure
+GRANT SELECT ON VIEW COURSE_DB.M7_SHARING.V_PLAIN_SALES TO SHARE M7_EX_SHARE;
+
+-- Task 5: remove one view, then drop the share
+REVOKE SELECT ON VIEW COURSE_DB.M7_SHARING.V_PARTNER_SEGMENTS FROM SHARE M7_EX_SHARE;
+DROP SHARE M7_EX_SHARE;
+
+-- Task 6: what the consumer runs. Do not run these here
+-- CREATE DATABASE EX_PARTNER FROM SHARE &lt;provider_org&gt;.&lt;provider_account&gt;.M7_EX_SHARE;
+-- GRANT IMPORTED PRIVILEGES ON DATABASE EX_PARTNER TO ROLE ANALYST;</code></pre>
+          </div>
+          <p><b>Task 1.</b> The delete clears the earlier test rows, including the other account's row from the walkthrough. Both inserts use <code>CURRENT_ACCOUNT()</code>, so both rows belong to you and the view returns the two regions.</p>
+          <p><b>Task 2.</b> The summary hides every individual order and customer, so a partner can see totals and nothing finer. It is a secure view, so they cannot read its definition either.</p>
+          <p><b>Task 4.</b> Snowflake refuses, with a message that only secure views can be shared. A plain view's definition and its optimizer shortcuts could reveal rows or logic that the owner meant to hide. If someone needs to share an existing view, recreate it with <code>CREATE SECURE VIEW</code> or switch it with <code>ALTER VIEW ... SET SECURE</code>.</p>
+          <p><b>Task 6.</b> Two statements are all the consumer needs. They never see <code>ORDER_FACTS</code> or <code>PARTNER_ACCESS</code>, because you did not grant them.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- WRAP-UP -->
+    <section class="part" id="m7-check" aria-labelledby="m7-check-t">
+      <div class="part-head"><h3 id="m7-check-t"><small>Before we move on</small>Quick check</h3></div>
+      <div class="quiz">
+        <div class="q" data-answer="1" data-why="Nothing is copied. The consumer's database points at the provider's storage, so the data is always current and is stored only once.">
+          <p>You share a table with another Snowflake account. What gets copied to them?</p>
+          <div class="opts">
+            <button type="button">A full copy of the table</button>
+            <button type="button">Nothing, they read your live data</button>
+            <button type="button">Only the table's columns</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="2" data-why="The consumer queries shared data with their own warehouse, so they pay for their own compute. The provider pays for the storage.">
+          <p>A consumer queries your shared data in their own Snowflake account. Who pays for the compute?</p>
+          <div class="opts">
+            <button type="button">You, the provider</button>
+            <button type="button">Snowflake</button>
+            <button type="button">The consumer</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+        <div class="q" data-answer="0" data-why="Only secure views can be shared, because their definitions and internals are hidden from the consumer. Ordinary views are refused.">
+          <p>Which kind of view can you add to a share?</p>
+          <div class="opts">
+            <button type="button">A secure view</button>
+            <button type="button">Any view</button>
+            <button type="button">Only views with no filters</button>
+          </div>
+          <p class="fb" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="next">
+        <h3>What you can do now</h3>
+        <ul class="lines">
+          <li>Explain how a share works, what it contains and who pays for what.</li>
+          <li>Build a secure view that serves different rows to different accounts with <code>CURRENT_ACCOUNT()</code>.</li>
+          <li>Create a share, grant objects to it and withdraw them again.</li>
+          <li>Describe what a consumer does to start using a share, and when a reader account is the answer.</li>
+          <li>Find and take a dataset from the Snowflake Marketplace.</li>
+        </ul>
+        <p style="margin:0">Next is <a href="module-8.html">Module 8</a>, Security and Governance. We build a role hierarchy with RBAC and protect sensitive columns with masking policies.</p>
+      </div>
+    </section>
+  </article>
+<footer>Snowflake Workbook. Module 7.</footer>
+</main>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
