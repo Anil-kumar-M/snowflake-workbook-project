@@ -6,7 +6,7 @@ Snowflake Workbook is a self-paced, browser-based training site for learning Sno
 
 The repository contains the complete static workbook, runnable project SQL, search data, and progress-management behavior. It can be used for individual study, classroom instruction, workshops, or internal onboarding without requiring a build step or application framework.
 
-The hands-on project brings Streams, flattened semi-structured data, stored procedures, and scheduled Tasks together in an end-to-end pipeline.
+The hands-on project brings Streams, flat semi-structured records, JavaScript stored procedures, audit logging, and stream-triggered Tasks together in an end-to-end pipeline. Raw records use separate `RECORD_CONTENT` and `RECORD_METADATA` `VARIANT` columns and do not require nested objects or arrays.
 
 ## Run locally
 
@@ -71,7 +71,7 @@ Open http://localhost:8080.
 
 ## Snowflake project
 
-Run the files in `sql/` in numeric order in a Snowflake worksheet. `01_setup.sql` creates the project objects and `06_task.sql` creates the scheduled task. Suspend the task when finished:
+Run the files in `sql/` in numeric order in a Snowflake worksheet. `01_setup.sql` creates the project objects and `06_task.sql` creates the task that runs only when `ORDERS_STREAM` has data. Suspend the task when finished:
 
 ```sql
 ALTER TASK STREAM_PROJECT_DB.STREAM_PROJECT.T_UPSERT_ORDER_ITEMS SUSPEND;

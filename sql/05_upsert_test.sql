@@ -2,16 +2,16 @@ USE DATABASE STREAM_PROJECT_DB;
 USE SCHEMA STREAM_PROJECT;
 USE WAREHOUSE LEARN_WH;
 
-INSERT INTO RAW_EVENTS (PAYLOAD) SELECT PARSE_JSON($$
-{
+INSERT INTO RAW_EVENTS (RECORD_CONTENT, RECORD_METADATA)
+SELECT PARSE_JSON('{
   "order_id":"O-1003",
   "updated_at":"2026-12-18 11:00:00",
-  "customer":{"id":"C-101","name":"Asha Patel"},
-  "items":[
-    {"item_id":"I-1","quantity":7,"unit_price":25.50}
-  ]
-}
-$$);
+  "customer_id":"C-101",
+  "customer_name":"Asha Patel",
+  "item_id":"I-1",
+  "quantity":7,
+  "unit_price":25.50
+}'), PARSE_JSON('{"source_system":"training","event_type":"order_item_update"}');
 
 SELECT * FROM ORDERS_STREAM;
 CALL SP_UPSERT_ORDER_ITEMS();

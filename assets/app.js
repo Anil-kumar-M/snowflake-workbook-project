@@ -755,7 +755,7 @@
     outline.appendChild(el('div', 'outline-sep', 'Practice'));
     var pa = el('a', 'outline-module');
     pa.href = ROOT + 'projects.html'; pa.setAttribute('data-project', '1');
-    pa.innerHTML = '<span class="num">&#9881;</span><span class="name">Hands-on project: JSON to curated orders</span><span class="state"></span>';
+    pa.innerHTML = '<span class="num">&#9881;</span><span class="name">Hands-on project: Flat JSON to curated orders</span><span class="state"></span>';
     outline.appendChild(pa);
 
     if(toggle) toggle.addEventListener('click', function(){ setPane(!pane.classList.contains('open')); });
@@ -1000,7 +1000,7 @@
     var html = '';
     if(MOD > 1) html += '<a class="pv" href="' + modUrl(MOD - 1) + '"><small>Previous</small><b>Module ' + (MOD - 1) + ': ' + esc(modTitle(MOD - 1)) + '</b></a>';
     if(MOD < TOTAL) html += '<a class="nx' + (MOD === 1 ? ' solo' : '') + '" href="' + modUrl(MOD + 1) + '"><small>Next</small><b>Module ' + (MOD + 1) + ': ' + esc(modTitle(MOD + 1)) + '</b></a>';
-    else html += '<a class="nx" href="' + ROOT + 'projects.html"><small>Next</small><b>Hands-on project: JSON to curated orders</b></a>';
+    else html += '<a class="nx" href="' + ROOT + 'projects.html"><small>Next</small><b>Hands-on project: Flat JSON to curated orders</b></a>';
     nav.innerHTML = html;
     article.appendChild(nav);
   }
@@ -1077,7 +1077,7 @@
       D.modules.forEach(function(m){
         html += '<li><a href="' + modUrl(m.n) + '"><b>Module ' + m.n + ': ' + esc(m.title) + '</b><span>' + statusLabel(m.n) + '</span></a></li>';
       });
-      html += '<li><a href="' + ROOT + 'projects.html"><b>Hands-on project: JSON to curated orders</b><span>Streams, flattened JSON, a stored procedure and a task</span></a></li>';
+      html += '<li><a href="' + ROOT + 'projects.html"><b>Hands-on project: Flat JSON to curated orders</b><span>Streams, flat VARIANT records, a JavaScript procedure and a stream-triggered task</span></a></li>';
       sList.innerHTML = html; return;
     }
     var terms = q.split(/\s+/).filter(Boolean);

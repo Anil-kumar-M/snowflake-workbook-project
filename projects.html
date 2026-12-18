@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Hands-on project: JSON to Curated Orders Pipeline · Snowflake Workbook</title>
+<title>Hands-on project: Flat JSON to Curated Orders Pipeline · Snowflake Workbook</title>
 <script>try{var t=localStorage.getItem('sfw.theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,61 +42,46 @@
 </aside>
 <main class="wrap" id="top">
   <section class="block" id="projects" aria-labelledby="projects-title">
-    <h2 id="projects-title">Hands-on Project: JSON to Curated Orders Pipeline</h2>
-    <p class="sub">Build an incremental pipeline using raw <code>VARIANT</code> JSON, an append-only stream, a flattened view, a SQL stored procedure, and a scheduled task.</p>
+    <h2 id="projects-title">Hands-on Project: Flat JSON to Curated Orders Pipeline</h2>
+    <p class="sub">Build an incremental pipeline using flat <code>VARIANT</code> record content and metadata, an append-only stream, a JavaScript stored procedure, procedure audit logs, and a stream-triggered task.</p>
     <p><strong>Download runnable SQL:</strong>
       <a href="sql/01_setup.sql" download>01 Setup</a> ·
       <a href="sql/02_sample_data.sql" download>02 Sample data</a> ·
-      <a href="sql/03_flatten_view.sql" download>03 Flatten view</a> ·
-      <a href="sql/04_procedure.sql" download>04 Procedure</a> ·
+      <a href="sql/03_flatten_view.sql" download>03 Record view</a> ·
+      <a href="sql/04_procedure.sql" download>04 JavaScript procedure</a> ·
       <a href="sql/05_upsert_test.sql" download>05 Upsert test</a> ·
-      <a href="sql/06_task.sql" download>06 Task</a>
+      <a href="sql/06_task.sql" download>06 Stream task</a>
     </p>
 
-    <div class="note"><b class="lbl">Architecture</b><p><code>RAW_EVENTS</code> → append-only <code>ORDERS_STREAM</code> → flattened <code>V_ORDER_ITEMS</code> → stored procedure <code>SP_UPSERT_ORDER_ITEMS</code> → <code>ORDER_ITEMS_CURATED</code>. A task calls the procedure on a schedule.</p></div>
+    <div class="note"><b class="lbl">Architecture</b><p><code>RAW_EVENTS(RECORD_CONTENT, RECORD_METADATA)</code> → append-only <code>ORDERS_STREAM</code> → <code>V_ORDER_ITEMS</code> → JavaScript <code>SP_UPSERT_ORDER_ITEMS</code> → <code>ORDER_ITEMS_CURATED</code>. A task calls the procedure only when <code>SYSTEM$STREAM_HAS_DATA('ORDERS_STREAM')</code> is true.</p></div>
 
     <h3 id="what-you-will-learn">What you will learn</h3>
     <ul class="lines">
-      <li>Create and insert raw JSON in a <code>VARIANT</code> table.</li>
-      <li>Track new inserts with a standard/append-only stream.</li>
-      <li>Flatten nested JSON arrays with <code>LATERAL FLATTEN</code> in a view.</li>
-      <li>Upsert stream changes into a target table with <code>MERGE</code> inside a stored procedure.</li>
-      <li>Schedule the procedure with a Snowflake task and verify task history.</li>
+      <li>Store flat <code>VARIANT</code> record content and record metadata; raw rows do not contain nested objects or arrays.</li>
+      <li>Track raw inserts with an append-only stream and project flat values in a view.</li>
+      <li>Upsert stream changes with <code>MERGE</code> from a JavaScript stored procedure.</li>
+      <li>Write procedure start, success, and error audit records.</li>
+      <li>Run the procedure automatically when the stream has pending data.</li>
     </ul>
 
     <h3 id="step-1">Step 1 — create the project objects</h3>
-    <p>Run the following in a SYSADMIN worksheet. Replace the database/schema names if your course environment already uses them.</p>
-    <div class="code">
-      <div class="code-bar"><span>01_setup.sql</span><button type="button" class="copy">Copy</button></div>
-<pre><code class="sql">USE ROLE SYSADMIN;
-
-CREATE DATABASE IF NOT EXISTS STREAM_PROJECT_DB;
-CREATE SCHEMA IF NOT EXISTS STREAM_PROJECT_DB.STREAM_PROJECT;
-CREATE WAREHOUSE IF NOT EXISTS LEARN_WH
-  WAREHOUSE_SIZE = 'XSMALL'
-  AUTO_SUSPEND = 60
-  AUTO_RESUME = TRUE;
-
-USE DATABASE STREAM_PROJECT_DB;
-USE SCHEMA STREAM_PROJECT;
-USE WAREHOUSE LEARN_WH;
-
-CREATE OR REPLACE TABLE RAW_EVENTS (
-  EVENT_ID   VARCHAR DEFAULT UUID_STRING(),
-  PAYLOAD    VARIANT,
-  INGESTED_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP()
+    <p>Run <code>01_setup.sql</code>. The raw table has separate VARIANT columns for record content and metadata, plus a procedure audit table.</p>
+    <div class="code"><div class="code-bar"><span>01_setup.sql — key objects</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">CREATE OR REPLACE TABLE RAW_EVENTS (
+  EVENT_ID        VARCHAR DEFAULT UUID_STRING(),
+  RECORD_CONTENT  VARIANT,
+  RECORD_METADATA VARIANT,
+  INGESTED_AT     TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP()
 );
 
-CREATE OR REPLACE TABLE ORDER_ITEMS_CURATED (
-  CUSTOMER_ID   VARCHAR NOT NULL,
-  ITEM_ID       VARCHAR NOT NULL,
-  CUSTOMER_NAME VARCHAR,
-  QUANTITY      NUMBER,
-  UNIT_PRICE    NUMBER(10,2),
-  ORDER_TOTAL   NUMBER(12,2),
-  SOURCE_TIME   TIMESTAMP_LTZ,
-  LOADED_AT     TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP(),
-  PRIMARY KEY (CUSTOMER_ID, ITEM_ID)
+CREATE OR REPLACE TABLE PROCEDURE_AUDIT_LOG (
+  AUDIT_ID VARCHAR DEFAULT UUID_STRING(),
+  PROCEDURE_NAME VARCHAR NOT NULL,
+  RUN_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP(),
+  STATUS VARCHAR NOT NULL,
+  STREAM_ROW_COUNT NUMBER,
+  MESSAGE VARCHAR,
+  ERROR_MESSAGE VARCHAR
 );
 
 CREATE OR REPLACE STREAM ORDERS_STREAM
@@ -104,166 +89,130 @@ CREATE OR REPLACE STREAM ORDERS_STREAM
   APPEND_ONLY = TRUE;</code></pre>
     </div>
 
-    <h3 id="step-2">Step 2 — insert raw JSON sample data</h3>
-    <p>Each row represents one order event. The <code>items</code> array will be flattened in the next step.</p>
-    <div class="code">
-      <div class="code-bar"><span>02_sample_data.sql</span><button type="button" class="copy">Copy</button></div>
-<pre><code class="sql">INSERT INTO RAW_EVENTS (PAYLOAD) SELECT PARSE_JSON($$
-{
+    <h3 id="step-2">Step 2 — insert flat raw records</h3>
+    <p>Run <code>02_sample_data.sql</code>. Each row is one order item; content and metadata are flat VARIANT objects without nested JSON.</p>
+    <div class="code"><div class="code-bar"><span>02_sample_data.sql — example</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">INSERT INTO RAW_EVENTS (RECORD_CONTENT, RECORD_METADATA)
+SELECT PARSE_JSON('{
   "order_id":"O-1001",
   "updated_at":"2026-12-18 10:15:00",
-  "customer":{"id":"C-101","name":"Asha Patel"},
-  "items":[
-    {"item_id":"I-1","quantity":2,"unit_price":25.50},
-    {"item_id":"I-2","quantity":1,"unit_price":80.00}
-  ]
-}
-$$);
-
-INSERT INTO RAW_EVENTS (PAYLOAD) SELECT PARSE_JSON($$
-{
-  "order_id":"O-1002",
-  "updated_at":"2026-12-18 10:20:00",
-  "customer":{"id":"C-102","name":"Diego Silva"},
-  "items":[
-    {"item_id":"I-1","quantity":3,"unit_price":25.50},
-    {"item_id":"I-3","quantity":4,"unit_price":12.75}
-  ]
-}
-$$);
-
-SELECT COUNT(*) AS RAW_ROWS FROM RAW_EVENTS;
-SELECT COUNT(*) AS STREAM_ROWS FROM ORDERS_STREAM;</code></pre>
+  "customer_id":"C-101",
+  "customer_name":"Asha Patel",
+  "item_id":"I-1",
+  "quantity":2,
+  "unit_price":25.50
+}'), PARSE_JSON('{"source_system":"training","event_type":"order_item"}');</code></pre>
     </div>
 
-    <h3 id="step-3">Step 3 — create the flattened view over the stream</h3>
-    <p>This is the key integration: the stream supplies change data and the view converts nested JSON arrays into relational rows.</p>
-    <div class="code">
-      <div class="code-bar"><span>03_flatten_view.sql</span><button type="button" class="copy">Copy</button></div>
+    <h3 id="step-3">Step 3 — create the record view</h3>
+    <p>Run <code>03_flatten_view.sql</code>. This view projects stream rows; it does not use <code>LATERAL FLATTEN</code> because raw records are already flat.</p>
+    <div class="code"><div class="code-bar"><span>03_flatten_view.sql</span><button type="button" class="copy">Copy</button></div>
 <pre><code class="sql">CREATE OR REPLACE VIEW V_ORDER_ITEMS AS
 SELECT
-  s.METADATA$ACTION,
-  s.METADATA$ISUPDATE,
   s.METADATA$ROW_ID,
-  s.PAYLOAD:order_id::VARCHAR AS ORDER_ID,
-  s.PAYLOAD:customer:id::VARCHAR AS CUSTOMER_ID,
-  s.PAYLOAD:customer:name::VARCHAR AS CUSTOMER_NAME,
-  f.VALUE:item_id::VARCHAR AS ITEM_ID,
-  f.VALUE:quantity::NUMBER AS QUANTITY,
-  f.VALUE:unit_price::NUMBER(10,2) AS UNIT_PRICE,
-  s.PAYLOAD:updated_at::TIMESTAMP_LTZ AS SOURCE_TIME
-FROM ORDERS_STREAM s,
-     LATERAL FLATTEN(input =&gt; s.PAYLOAD:items) f;
-
-SELECT * FROM V_ORDER_ITEMS;</code></pre>
+  s.RECORD_CONTENT:order_id::VARCHAR AS ORDER_ID,
+  s.RECORD_CONTENT:customer_id::VARCHAR AS CUSTOMER_ID,
+  s.RECORD_CONTENT:customer_name::VARCHAR AS CUSTOMER_NAME,
+  s.RECORD_CONTENT:item_id::VARCHAR AS ITEM_ID,
+  s.RECORD_CONTENT:quantity::NUMBER AS QUANTITY,
+  s.RECORD_CONTENT:unit_price::NUMBER(10,2) AS UNIT_PRICE,
+  s.RECORD_CONTENT:updated_at::TIMESTAMP_LTZ AS SOURCE_TIME
+FROM ORDERS_STREAM s;</code></pre>
     </div>
 
-    <h3 id="step-4">Step 4 — create the stored procedure</h3>
-    <p>The procedure reads only the view, keeps the newest stream row for each customer/item pair, and merges the result into the curated target.</p>
-    <div class="code">
-      <div class="code-bar"><span>04_procedure.sql</span><button type="button" class="copy">Copy</button></div>
+    <h3 id="step-4">Step 4 — create the JavaScript stored procedure</h3>
+    <p>Run <code>04_procedure.sql</code>. The procedure uses <code>snowflake.createStatement(...).execute()</code>, writes STARTED and SUCCESS audit records, and writes ERROR if execution fails.</p>
+    <div class="code"><div class="code-bar"><span>04_procedure.sql — JavaScript procedure</span><button type="button" class="copy">Copy</button></div>
 <pre><code class="sql">CREATE OR REPLACE PROCEDURE SP_UPSERT_ORDER_ITEMS()
 RETURNS STRING
-LANGUAGE SQL
+LANGUAGE JAVASCRIPT
 EXECUTE AS OWNER
 AS
 $$
-BEGIN
-  MERGE INTO ORDER_ITEMS_CURATED t
-  USING (
-    SELECT *
-    FROM V_ORDER_ITEMS
-    QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY CUSTOMER_ID, ITEM_ID
-      ORDER BY SOURCE_TIME DESC, METADATA$ROW_ID DESC
-    ) = 1
-  ) s
-  ON t.CUSTOMER_ID = s.CUSTOMER_ID
-     AND t.ITEM_ID = s.ITEM_ID
-  WHEN MATCHED THEN UPDATE SET
-    CUSTOMER_NAME = s.CUSTOMER_NAME,
-    QUANTITY = s.QUANTITY,
-    UNIT_PRICE = s.UNIT_PRICE,
-    ORDER_TOTAL = s.QUANTITY * s.UNIT_PRICE,
-    SOURCE_TIME = s.SOURCE_TIME,
-    LOADED_AT = CURRENT_TIMESTAMP()
-  WHEN NOT MATCHED THEN INSERT (
-    CUSTOMER_ID, ITEM_ID, CUSTOMER_NAME, QUANTITY,
-    UNIT_PRICE, ORDER_TOTAL, SOURCE_TIME
-  ) VALUES (
-    s.CUSTOMER_ID, s.ITEM_ID, s.CUSTOMER_NAME, s.QUANTITY,
-    s.UNIT_PRICE, s.QUANTITY * s.UNIT_PRICE, s.SOURCE_TIME
-  );
+function execute(sqlText) {
+  return snowflake.createStatement({sqlText: sqlText}).execute();
+}
 
-  RETURN 'Order items upserted';
-END;
-$$;
+execute(`INSERT INTO PROCEDURE_AUDIT_LOG
+  (PROCEDURE_NAME, STATUS, MESSAGE)
+  VALUES ('SP_UPSERT_ORDER_ITEMS', 'STARTED', 'Procedure execution started')`);
 
-CALL SP_UPSERT_ORDER_ITEMS();
-SELECT * FROM ORDER_ITEMS_CURATED ORDER BY CUSTOMER_ID, ITEM_ID;</code></pre>
+try {
+  var countResult = execute(`SELECT COUNT(*) FROM V_ORDER_ITEMS`);
+  countResult.next();
+  var streamRowCount = countResult.getColumnValue(1);
+
+  execute(`MERGE INTO ORDER_ITEMS_CURATED t
+    USING (SELECT * FROM V_ORDER_ITEMS
+      QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY CUSTOMER_ID, ITEM_ID
+        ORDER BY SOURCE_TIME DESC, METADATA$ROW_ID DESC) = 1) s
+    ON t.CUSTOMER_ID = s.CUSTOMER_ID AND t.ITEM_ID = s.ITEM_ID
+    WHEN MATCHED THEN UPDATE SET CUSTOMER_NAME=s.CUSTOMER_NAME,
+      QUANTITY=s.QUANTITY, UNIT_PRICE=s.UNIT_PRICE,
+      ORDER_TOTAL=s.QUANTITY*s.UNIT_PRICE, SOURCE_TIME=s.SOURCE_TIME,
+      LOADED_AT=CURRENT_TIMESTAMP()
+    WHEN NOT MATCHED THEN INSERT
+      (CUSTOMER_ID, ITEM_ID, CUSTOMER_NAME, QUANTITY, UNIT_PRICE, ORDER_TOTAL, SOURCE_TIME)
+    VALUES
+      (s.CUSTOMER_ID, s.ITEM_ID, s.CUSTOMER_NAME, s.QUANTITY,
+       s.UNIT_PRICE, s.QUANTITY*s.UNIT_PRICE, s.SOURCE_TIME)`);
+
+  execute(`INSERT INTO PROCEDURE_AUDIT_LOG
+    (PROCEDURE_NAME, STATUS, STREAM_ROW_COUNT, MESSAGE)
+    VALUES ('SP_UPSERT_ORDER_ITEMS', 'SUCCESS', ${streamRowCount},
+    'Order items upserted')`);
+  return 'Order items upserted';
+} catch (error) {
+  var message = String(error.message || error).replace(/'/g, "''");
+  execute(`INSERT INTO PROCEDURE_AUDIT_LOG
+    (PROCEDURE_NAME, STATUS, ERROR_MESSAGE)
+    VALUES ('SP_UPSERT_ORDER_ITEMS', 'ERROR', '${message}')`);
+  throw error;
+}
+$$;</code></pre>
     </div>
 
     <h3 id="step-5">Step 5 — prove upsert behavior</h3>
-    <p>Insert a new JSON event with an existing customer/item pair and a changed quantity. The stream should contain the new event; the procedure should update rather than duplicate the target row.</p>
-    <div class="code">
-      <div class="code-bar"><span>05_upsert_test.sql</span><button type="button" class="copy">Copy</button></div>
-<pre><code class="sql">INSERT INTO RAW_EVENTS (PAYLOAD) SELECT PARSE_JSON($$
-{
-  "order_id":"O-1003",
-  "updated_at":"2026-12-18 11:00:00",
-  "customer":{"id":"C-101","name":"Asha Patel"},
-  "items":[
-    {"item_id":"I-1","quantity":7,"unit_price":25.50}
-  ]
-}
-$$);
+    <p>Insert another flat record for an existing customer/item pair, confirm stream data, and call the procedure manually for testing.</p>
+    <div class="code"><div class="code-bar"><span>05_upsert_test.sql</span><button type="button" class="copy">Copy</button></div>
+<pre><code class="sql">INSERT INTO RAW_EVENTS (RECORD_CONTENT, RECORD_METADATA)
+SELECT PARSE_JSON('{"order_id":"O-1003","updated_at":"2026-12-18 11:00:00","customer_id":"C-101","customer_name":"Asha Patel","item_id":"I-1","quantity":7,"unit_price":25.50}'),
+       PARSE_JSON('{"source_system":"training","event_type":"order_item_update"}');
 
 SELECT * FROM ORDERS_STREAM;
-CALL SP_UPSERT_ORDER_ITEMS();
-
-SELECT CUSTOMER_ID, ITEM_ID, QUANTITY, ORDER_TOTAL
-FROM ORDER_ITEMS_CURATED
-WHERE CUSTOMER_ID = 'C-101' AND ITEM_ID = 'I-1';</code></pre>
+CALL SP_UPSERT_ORDER_ITEMS();</code></pre>
     </div>
 
-    <h3 id="step-6">Step 6 — create and schedule the task</h3>
-    <p>Start suspended, run once manually, then resume. Task execution consumes the stream's pending changes through the procedure/merge.</p>
-    <div class="code">
-      <div class="code-bar"><span>06_task.sql</span><button type="button" class="copy">Copy</button></div>
+    <h3 id="step-6">Step 6 — create the stream-triggered task</h3>
+    <p>Use <code>WHEN SYSTEM$STREAM_HAS_DATA</code> so the task executes only while pending stream records exist. Task scheduling is determined by the stream condition rather than a fixed 1-minute schedule.</p>
+    <div class="code"><div class="code-bar"><span>06_task.sql</span><button type="button" class="copy">Copy</button></div>
 <pre><code class="sql">CREATE OR REPLACE TASK T_UPSERT_ORDER_ITEMS
   WAREHOUSE = LEARN_WH
-  SCHEDULE = '1 MINUTE'
+  WHEN SYSTEM$STREAM_HAS_DATA('ORDERS_STREAM')
 AS
   CALL SP_UPSERT_ORDER_ITEMS();
 
--- Test manually; the task remains suspended.
-EXECUTE TASK T_UPSERT_ORDER_ITEMS;
 ALTER TASK T_UPSERT_ORDER_ITEMS RESUME;
 
--- Review task runs.
-SELECT *
-FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY(
-  SCHEDULED_TIME_RANGE_START =&gt; DATEADD('hour', -1, CURRENT_TIMESTAMP())
-))
-WHERE NAME = 'T_UPSERT_ORDER_ITEMS'
-ORDER BY SCHEDULED_TIME DESC;
+SELECT * FROM PROCEDURE_AUDIT_LOG ORDER BY RUN_AT DESC;
 
--- Pause the project task when finished.
+-- Pause when finished:
 -- ALTER TASK T_UPSERT_ORDER_ITEMS SUSPEND;</code></pre>
     </div>
 
     <h3 id="step-by-step-run-guide">Step-by-step run guide</h3>
     <ol class="lines">
-      <li>Create the database, schema, warehouse, raw table, target table, and append-only stream.</li>
-      <li>Insert at least two JSON order events and confirm their rows appear in <code>ORDERS_STREAM</code>.</li>
-      <li>Create the flattened view and inspect one relational row per array item.</li>
-      <li>Create the procedure, call it once, and verify the target table.</li>
-      <li>Insert another event for an existing customer/item key and call the procedure again to demonstrate upsert behavior.</li>
-      <li>Create the task, execute it manually, resume it, and check <code>TASK_HISTORY</code>.</li>
+      <li>Create the project objects, including raw, curated, audit, and stream objects.</li>
+      <li>Insert flat raw records and confirm they appear in <code>ORDERS_STREAM</code>.</li>
+      <li>Create the record view and inspect the projected relational values.</li>
+      <li>Create and call the JavaScript procedure; review start/success/error audit records.</li>
+      <li>Insert a changed flat record and verify upsert behavior.</li>
+      <li>Create and resume the stream-triggered task, insert another record, and verify automatic processing.</li>
       <li>When finished, suspend the task and optionally drop the project objects.</li>
     </ol>
 
-    <div class="note warm"><b class="lbl">Important behavior</b><p>This project uses an append-only stream, so it is intentionally designed for new inserts. A standard stream would also capture updates/deletes, but the procedure would need explicit handling for <code>$action</code> and delete/change rows. Once stream rows are consumed successfully by the merge, <code>ORDERS_STREAM</code> will show only newly arriving rows.</p></div>
+    <div class="note warm"><b class="lbl">Important behavior</b><p>The append-only stream tracks inserts. The procedure's stream read and MERGE should be allowed to consume pending stream rows only after successful processing. Review task history and <code>PROCEDURE_AUDIT_LOG</code> together. A task with a stream condition should be suspended when the project is no longer in use.</p></div>
   </section>
 <footer>Snowflake Workbook. Hands-on project.</footer>
 </main>
